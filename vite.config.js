@@ -7,6 +7,23 @@ const host = process.env.TAURI_DEV_HOST;
 export default defineConfig(async () => ({
   plugins: [vue()],
 
+  // Add CSS preprocessor support
+  css: {
+    preprocessorOptions: {
+      scss: {
+        additionalData: `
+          $primary-color: #6e4afb;
+          $secondary-color: #42b983;
+          $dark-bg: #100d22;
+          $darker-purple: #35295a;
+          $light-purple: #a78bfa;
+          $text-color: #ffffff;
+          $text-secondary: #b3b3b3;
+        `,
+      },
+    },
+  },
+
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //
   // 1. prevent Vite from obscuring rust errors
