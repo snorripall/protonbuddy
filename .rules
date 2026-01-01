@@ -1,0 +1,1 @@
+Don't change base layout of the CSS. Leave global.scss alone, you can only work on a vue scope component level.
