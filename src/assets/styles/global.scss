@@ -1,6 +1,9 @@
 // Global SCSS styles for Proton Buddy
 // This file contains base styles that apply to the entire application
 
+// Import Sass color module for color functions
+@use 'sass:color';
+
 // Import global variables (these are defined in vite.config.js and available everywhere)
 @import url("https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap");
 
@@ -152,5 +155,5 @@ nav {
 }
 
 ::-webkit-scrollbar-thumb:hover {
-    background: mix(white, $primary-color, 10%);
+    background: color.mix(white, $primary-color, 10%);
 }

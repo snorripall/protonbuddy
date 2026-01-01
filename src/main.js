@@ -3,5 +3,8 @@ import App from "./App.vue";
 
 // Import global SCSS styles
 import "./assets/styles/global.scss";
+import router from "./router";
 
-createApp(App).mount("#app");
+const app = createApp(App);
+app.use(router);
+app.mount("#app");

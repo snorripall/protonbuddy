@@ -1,32 +1,20 @@
 <script setup>
 import { ref } from "vue";
 import { invoke } from "@tauri-apps/api/core";
+import { RouterView } from "vue-router";
 </script>
 
 <template>
     <main>
-        <h1>Proton Buddy</h1>
-        <div class="slogan">We optimize your games so you don’t have to.</div>
-        <p>
-            Proton Buddy uses the <strong>collective knowledge</strong> from
-            ProtonDB to <strong>automatically</strong> configure your games the
-            launch parameters for your games so that you can have a
-            <strong>smooth experience</strong>.
-        </p>
-        <button class="find-games">Find all games</button>
+        <RouterView />
     </main>
     <nav>
         <ul>
-            <li><a href="#">Home</a></li>
-            <li><a href="#">About</a></li>
-            <li><a href="#">Contact</a></li>
+            <li><router-link to="/games">Games</router-link></li>
+            <li><router-link to="/libraries">Libraries</router-link></li>
+            <li><router-link to="/settings">Settings</router-link></li>
         </ul>
     </nav>
-
-    <div id="app">
-        <main></main>
-        <nav></nav>
-    </div>
 </template>
 
 <style lang="scss" scoped>
@@ -39,7 +27,7 @@ import { invoke } from "@tauri-apps/api/core";
     color: $light-purple;
     margin-bottom: 1rem;
     font-style: italic;
-    font-weight: 300;  // Use light weight
+    font-weight: 300; // Use light weight
 }
 
 .find-games {
