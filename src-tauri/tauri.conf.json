@@ -12,9 +12,9 @@
   "app": {
     "windows": [
       {
-        "title": "protonbuddy",
-        "width": 800,
-        "height": 600
+        "title": "Proton Buddy",
+        "width": 1000,
+        "height": 700
       }
     ],
     "security": {
