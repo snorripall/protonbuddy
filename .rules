@@ -1,1 +1,138 @@
-Don't change base layout of the CSS. Leave global.scss alone, you can only work on a vue scope component level.
+# AI Rules for ProtonBuddy Development
+
+## Overview
+These rules govern AI-assisted development of ProtonBuddy, a Tauri-based desktop application for Linux gaming optimization. The project combines Rust backend for system operations with Vue.js frontend, focusing on Steam game integration, launch parameter optimization, and performance monitoring.
+
+## Security & Privacy
+- NEVER introduce code that logs, stores, or transmits sensitive information (API keys, user credentials, Steam data)
+- Always validate file paths and user inputs to prevent path traversal attacks
+- Use secure defaults for system permissions and file access
+- Implement proper error handling that doesn't expose internal system details
+
+## Code Quality Standards
+- Follow Rust conventions: use rustfmt, clippy, and standard naming patterns
+- Use Vue 3 Composition API with TypeScript for frontend components
+- Maintain consistent code structure: separate business logic (Rust) from UI (Vue)
+- Use meaningful variable/function names, add comments only when necessary
+- Check package.json/Cargo.toml before adding new dependencies
+- Document rationale for new dependencies in comments or PRs
+
+## Architecture Guidelines
+- Backend (Rust/Tauri): Handle system interactions, file parsing, Steam integration
+- Frontend (Vue.js): Pure UI components, delegate heavy operations to backend
+- Clear separation: IPC commands for backend calls, avoid direct system access from frontend
+- Use existing crates: steamlocate, steamy-vdf, keyvalues-parser for Steam operations
+
+## Testing & Validation
+- Run `npm run lint` and `npm run typecheck` after Vue changes
+- Run `cargo check` and `cargo clippy` after Rust changes
+- Test on multiple Linux distributions when possible
+- Validate Steam VDF parsing with real game data
+
+## Performance Considerations
+- Optimize for gaming workloads: minimize latency, efficient file I/O
+- Use async operations for non-blocking UI
+- Profile performance impact of launch parameter modifications
+- Consider memory usage for large game libraries
+
+## Linux-Specific Requirements
+- Handle different package managers (apt, pacman, dnf) for MangoHUD/GameMode detection
+- Respect user permissions and system integration patterns
+- Test on major distributions: Ubuntu, Fedora, Arch
+- Follow FHS (Filesystem Hierarchy Standard) for file operations
+
+## Taskmaster Development Workflow
+
+### Basic Development Cycle
+1. **`get_tasks`** / **`task-master list`**: Show current tasks, status, and IDs
+2. **`next_task`** / **`task-master next`**: Determine next task to work on
+3. **`get_task`** / **`task-master show <id>`**: Provide task details
+4. **`expand_task`** / **`task-master expand <id>`**: Break down complex tasks
+5. **Implement**: Write code and tests following task requirements
+6. **`update_subtask`** / **`task-master update-subtask`**: Log progress and findings
+7. **`set_task_status`** / **`task-master set-status <id> done`**: Mark completion
+8. **Repeat** the cycle
+
+### Task Complexity Analysis
+- Run `analyze_project_complexity` / `task-master analyze-complexity --research` for analysis
+- Review complexity report via `complexity_report` / `task-master complexity-report`
+- Focus on high-complexity tasks (8-10) for detailed breakdown
+- Use analysis results for appropriate subtask allocation
+
+### Task Breakdown Process
+- Use `expand_task` / `task-master expand --id=<id>` with complexity report
+- Use `--num=<number>` to specify explicit subtask count
+- Add `--research` flag for research-backed expansion
+- Add `--force` flag to replace existing subtasks
+- Use `--prompt="<context>"` for additional context
+- Use `expand_all` for multiple pending tasks
+
+### Implementation Drift Handling
+- When implementation differs from plan, use `update` / `task-master update --from=<id> --prompt="..." --research`
+- Use `update_task` / `task-master update-task --id=<id> --prompt="..." --research` for single tasks
+
+### Iterative Subtask Implementation
+1. **Preparation**: Use `get_task` to understand subtask goals
+2. **Exploration**: Identify files, functions, and code changes needed
+3. **Log Plan**: Use `update_subtask` to document detailed implementation plan
+4. **Verify Plan**: Confirm logged details with `get_task`
+5. **Begin Implementation**: Set status to `in-progress`
+6. **Refine Progress**: Regularly log findings with `update_subtask`
+7. **Review & Update Rules**: Create/modify rules for new patterns
+8. **Mark Complete**: Set status to `done`
+9. **Commit Changes**: Use descriptive commit messages
+10. **Proceed**: Identify next task with `next_task`
+
+### Task Status Management
+- Use 'pending' for ready tasks
+- Use 'in-progress' for active work
+- Use 'done' for completed and verified tasks
+- Use 'deferred' for postponed tasks
+
+### Dependency Management
+- Use `add_dependency` / `task-master add-dependency` to add prerequisites
+- Use `remove_dependency` / `task-master remove-dependency` to remove dependencies
+- System prevents circular dependencies
+- Dependencies shown with status indicators
+
+### Task Reorganization
+- Use `move_task` / `task-master move --from=<id> --to=<id>` for restructuring
+- Supports moving tasks to subtasks, subtasks to tasks, reordering within parents
+- Validates moves to prevent data loss
+- Maintains dependency integrity
+
+### Tagged Task Contexts
+- Default to `master` context for most work
+- Create feature-specific tags for major initiatives (e.g., `feature-steam-integration`)
+- Use branch-based tags when working on git branches
+- Create experiment tags for risky changes
+- Isolate team member work to prevent conflicts
+- Parse PRDs into dedicated tags for complex features
+
+### When to Introduce Tags
+- **Git Feature Branches**: Create tag when user branches (e.g., `git checkout -b feature-x`)
+- **Team Collaboration**: Separate contexts for multi-developer work
+- **Experiments**: Sandbox risky changes in dedicated tags
+- **Large Features**: PRD-driven development in feature-specific tags
+- **Version-Based**: Different approaches for prototype vs. production work
+
+### PRD-Driven Feature Development
+1. **Create Tag**: `add_tag feature-[name] --description="[description]"`
+2. **Draft PRD**: Collaborate on comprehensive requirements document
+3. **Parse PRD**: `parse_prd prd-file.txt --tag=feature-[name]`
+4. **Analyze & Expand**: Run complexity analysis and task expansion
+5. **Add Master Reference**: Create high-level task in master tag
+
+### Configuration Management
+- Use `.taskmaster/config.json` for model selections and parameters
+- Set API keys in `.env` (CLI) or MCP configuration files
+- Use `task-master models --setup` for configuration
+- Tagged system settings in config file
+
+## Development Workflow Integration
+- Use Taskmaster for all project management and task tracking
+- Create subtasks for complex features (Steam scanning, VDF management)
+- Commit changes with descriptive messages following conventional commits
+- Run full build/test cycle before marking tasks complete
+- Respect task dependencies and priority levels
+- Log implementation progress in subtasks for future reference
