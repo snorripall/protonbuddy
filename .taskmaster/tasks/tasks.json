@@ -1,0 +1,1486 @@
+{
+  "master": {
+    "tasks": [
+      {
+        "id": "11",
+        "title": "Implement Steam Installation Path Detection",
+        "description": "Create a Rust function to automatically detect the Steam installation path on Linux systems.",
+        "details": "Use Rust's std::path::Path and std::env to check common Steam paths like ~/.steam/steam or ~/.local/share/Steam. Handle cases where Steam is installed via Flatpak or other methods. Pseudo-code: fn detect_steam_path() -> Option<PathBuf> { if let Ok(home) = env::var('HOME') { let paths = vec![Path::new(&home).join('.steam/steam'), Path::new(&home).join('.local/share/Steam')]; for p in paths { if p.exists() && p.join('steamapps').exists() { return Some(p); } } } None } Use up-to-date Rust 1.80+ best practices for path handling.",
+        "testStrategy": "Unit tests with mocked environment variables and file system to verify path detection in various scenarios; integration test to ensure correct path on a test system.",
+        "priority": "high",
+        "dependencies": [],
+        "status": "done",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Research Common Steam Installation Paths on Linux",
+            "description": "Investigate and document all typical installation directories for Steam on various Linux distributions, including standard, Flatpak, and Snap installations.",
+            "dependencies": [],
+            "details": "Review official Steam documentation, ProtonDB, and Linux forums to compile a comprehensive list of paths such as ~/.steam/steam, ~/.local/share/Steam, ~/.var/app/com.valvesoftware.Steam/.local/share/Steam for Flatpak, and others. Ensure the list is up-to-date as of 2023 and covers major distros like Ubuntu, Fedora, and Arch.\n<info added on 2026-01-07T13:25:48.267Z>\nResearch completed. Key findings: Standard native installs use ~/.local/share/Steam or ~/.steam/steam. Flatpak uses ~/.var/app/com.valvesoftware.Steam/data/Steam. Snap uses /snap/steam/common/.steam/steam. Other paths include system-wide /opt/steam or custom locations. Libraries can be in external folders. Verified from official docs, Arch Wiki, Flathub, Snapcraft, and forums as of 2024.\n</info added on 2026-01-07T13:25:48.267Z>",
+            "status": "done",
+            "testStrategy": null,
+            "parentId": "undefined",
+            "updatedAt": "2026-01-07T13:25:51.387Z"
+          },
+          {
+            "id": 2,
+            "title": "Implement Basic Path Construction Using Environment Variables",
+            "description": "Create the initial Rust function to retrieve the HOME environment variable and construct candidate Steam paths.",
+            "dependencies": [
+              1
+            ],
+            "details": "Use std::env::var to get 'HOME', then use std::path::PathBuf to build paths like home.join(\".steam/steam\") and home.join(\".local/share/Steam\"). Incorporate the list from subtask 1. Follow Rust 1.80+ best practices for safe path handling and error management.\n<info added on 2026-01-07T13:26:11.895Z>\nAdd function detect_steam_path() -> Option<PathBuf> to lib.rs. Construct PathBuf candidates from research: ~/.steam/steam, ~/.local/share/Steam, ~/.var/app/com.valvesoftware.Steam/data/Steam, /snap/steam/common/.steam/steam. Use ? operator for error handling following Rust best practices.\n</info added on 2026-01-07T13:26:11.895Z>\n<info added on 2026-01-07T13:26:44.883Z>\nImplemented: Added detect_steam_path() function to lib.rs. Uses std::env::var for HOME, constructs PathBuf candidates for standard, Flatpak, and Snap paths. Code compiles successfully.\n</info added on 2026-01-07T13:26:44.883Z>",
+            "status": "done",
+            "testStrategy": "Unit tests with mocked environment variables to verify correct path construction.",
+            "parentId": "undefined",
+            "updatedAt": "2026-01-07T13:26:48.717Z"
+          },
+          {
+            "id": 3,
+            "title": "Add Existence Checks for Paths and Steamapps Directory",
+            "description": "Extend the function to iterate through candidate paths and check for their existence along with the 'steamapps' subdirectory.",
+            "dependencies": [
+              2
+            ],
+            "details": "Implement a loop over the candidate paths using Path::exists() and check if path.join(\"steamapps\").exists(). Return the first valid PathBuf or None if none match. Use Rust's Option<PathBuf> for the return type and handle potential errors gracefully.\n<info added on 2026-01-07T13:27:32.818Z>\nPlanning: Extend detect_steam_path function to check both path.exists() and path.join('steamapps').exists() in the iteration loop, returning the first valid PathBuf.\n</info added on 2026-01-07T13:27:32.818Z>\n<info added on 2026-01-07T13:28:04.815Z>\nImplemented: Extended detect_steam_path to check path.exists() && path.join('steamapps').exists() in the loop. Code compiles and follows Rust best practices.\n</info added on 2026-01-07T13:28:04.815Z>",
+            "status": "done",
+            "testStrategy": "Unit tests with mocked file system to simulate existing and non-existing paths.",
+            "parentId": "undefined",
+            "updatedAt": "2026-01-07T13:28:08.993Z"
+          },
+          {
+            "id": 4,
+            "title": "Handle Special Installation Methods like Flatpak",
+            "description": "Incorporate detection logic for non-standard installations such as Flatpak or Snap by adding additional path checks and environment variable inspections.",
+            "dependencies": [
+              3
+            ],
+            "details": "Check for Flatpak-specific paths like ~/.var/app/com.valvesoftware.Steam and environment variables like XDG_DATA_HOME. If Flatpak is detected (e.g., via flatpak --version), adjust paths accordingly. Ensure the function remains efficient and uses Rust best practices for conditional logic.\n<info added on 2026-01-07T13:29:19.329Z>\nImplemented: Special installation methods handled by including Flatpak and Snap paths in candidates. Existence checks for paths and steamapps ensure detection of non-standard installs without additional command execution.\n</info added on 2026-01-07T13:29:19.329Z>",
+            "status": "done",
+            "testStrategy": "Integration tests on systems with Flatpak installed to verify detection accuracy.",
+            "parentId": "undefined",
+            "updatedAt": "2026-01-07T13:29:23.904Z"
+          },
+          {
+            "id": 5,
+            "title": "Implement Comprehensive Testing and Refinements",
+            "description": "Develop unit and integration tests for the detection function and refine based on test results.",
+            "dependencies": [
+              4
+            ],
+            "details": "Create tests using crates like tempfile for mocking file systems and env_logger for debugging. Test various scenarios including missing HOME, multiple valid paths, and edge cases. Refine the function for robustness, ensuring it adheres to Rust 1.80+ standards and includes documentation.\n<info added on 2026-01-07T13:29:54.724Z>\nAdd #[cfg(test)] mod tests to lib.rs. Use tempfile::TempDir to create mock directories with steamapps subdirs. Mock HOME with env::set_var. Test cases: valid detection, missing HOME, no valid paths, multiple candidates.\n</info added on 2026-01-07T13:29:54.724Z>\n<info added on 2026-01-07T13:30:58.009Z>\nImplemented: Added comprehensive unit tests using tempfile for mock file systems and env::set_var for HOME mocking. Tests cover valid detection, missing HOME, no valid paths, and partial setups. All 4 tests pass successfully.\n</info added on 2026-01-07T13:30:58.009Z>",
+            "status": "done",
+            "testStrategy": "Unit tests with mocked environments; integration tests on actual Linux systems to confirm real-world functionality.",
+            "parentId": "undefined",
+            "updatedAt": "2026-01-07T13:31:02.955Z"
+          }
+        ],
+        "updatedAt": "2026-01-07T13:31:02.955Z"
+      },
+      {
+        "id": "12",
+        "title": "Implement Scanning of Installed Steam Games",
+        "description": "Develop functionality to scan and list all installed Steam games using the detected Steam path.",
+        "details": "Parse libraryfolders.vdf to get library paths, then read appmanifest_*.acf files in steamapps directories to extract game IDs, names, and install dirs. Use Rust's std::fs and a VDF parsing library like keyvalues-serde (up-to-date crate as of 2023). Pseudo-code: fn scan_games(steam_path: &Path) -> Vec<Game> { let lib_vdf = steam_path.join('steamapps/libraryfolders.vdf'); let libraries = parse_vdf(&lib_vdf); let mut games = Vec::new(); for lib in libraries { let app_dir = Path::new(&lib).join('steamapps'); for entry in fs::read_dir(app_dir)? { if entry.path().extension() == 'acf' { let game = parse_acf(&entry.path()); games.push(game); } } } games }",
+        "testStrategy": "Unit tests for parsing sample VDF and ACF files; integration tests with a mocked Steam directory structure.",
+        "priority": "high",
+        "dependencies": [
+          "11"
+        ],
+        "status": "done",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Integrate VDF Parsing Library",
+            "description": "Add the keyvalues-serde crate to the project dependencies for handling VDF file parsing.",
+            "dependencies": [],
+            "details": "Update the Cargo.toml file to include 'keyvalues-serde' with a version compatible as of 2023, such as the latest stable release. Ensure it integrates with Rust's std::fs for file operations.",
+            "status": "pending",
+            "testStrategy": null,
+            "parentId": "undefined"
+          },
+          {
+            "id": 2,
+            "title": "Implement Library Folders Parsing",
+            "description": "Create a function to parse the libraryfolders.vdf file and extract library paths.",
+            "dependencies": [
+              1
+            ],
+            "details": "Define a struct for library data and use keyvalues-serde to deserialize the VDF content from the file located at steam_path.join('steamapps/libraryfolders.vdf'). Handle nested key-values to get all library paths.",
+            "status": "pending",
+            "testStrategy": "Unit tests with sample libraryfolders.vdf files to verify accurate extraction of paths.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 3,
+            "title": "Implement App Manifest Parsing",
+            "description": "Develop a function to parse individual appmanifest_*.acf files for game details.",
+            "dependencies": [
+              1
+            ],
+            "details": "Create a Game struct with fields for ID, name, and install dir. Use keyvalues-serde to parse the ACF file content into the struct, extracting keys like 'appid', 'name', and 'installdir'.",
+            "status": "pending",
+            "testStrategy": "Unit tests using sample ACF files to check correct parsing of game information.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 4,
+            "title": "Develop Main Scanning Function",
+            "description": "Implement the core function to scan and collect all installed games.",
+            "dependencies": [
+              2,
+              3
+            ],
+            "details": "In the scan_games function, load and parse libraryfolders.vdf, then for each library path, read the steamapps directory, filter for .acf files, parse each using the app manifest function, and collect into a Vec<Game>. Use Path and fs::read_dir for directory iteration.",
+            "status": "pending",
+            "testStrategy": "Integration tests with a mocked Steam directory structure to validate the full scanning process.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 5,
+            "title": "Add Error Handling and Validation",
+            "description": "Incorporate robust error handling for file operations and parsing.",
+            "dependencies": [
+              4
+            ],
+            "details": "Wrap functions in Result types, handle errors like file not found, invalid VDF format, or directory read failures using Rust's std::io::Error and keyvalues-serde error types. Add logging for debugging and ensure the function returns an empty vec or error appropriately.",
+            "status": "pending",
+            "testStrategy": "Error handling tests simulating invalid files or missing directories to ensure graceful failure.",
+            "parentId": "undefined"
+          }
+        ],
+        "updatedAt": "2026-01-07T14:35:48.466Z"
+      },
+      {
+        "id": "13",
+        "title": "Implement VDF File Parsing",
+        "description": "Create Rust utilities to read and parse Steam's VDF configuration files.",
+        "details": "Utilize the keyvalues-serde crate for parsing VDF format. Implement structs for common VDF structures like launch options. Handle nested key-values. Pseudo-code: use keyvalues_serde::from_vdf; fn parse_vdf<T: DeserializeOwned>(path: &Path) -> Result<T> { let data = fs::read_to_string(path)?; from_vdf(&data) } Ensure compatibility with latest Steam VDF formats as of 2023.",
+        "testStrategy": "Unit tests with sample VDF files to verify parsing accuracy; error handling tests for invalid formats.",
+        "priority": "high",
+        "dependencies": [
+          "12"
+        ],
+        "status": "done",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Add keyvalues-serde Crate Dependency",
+            "description": "Include the keyvalues-serde crate in the project's Cargo.toml file to enable VDF parsing capabilities.",
+            "dependencies": [],
+            "details": "Edit Cargo.toml to add 'keyvalues-serde = \"0.2\"' under [dependencies]. Ensure the version is compatible with Rust standards and run 'cargo build' to verify installation.",
+            "status": "done",
+            "testStrategy": null,
+            "parentId": "undefined",
+            "updatedAt": "2026-01-07T17:17:59.149Z"
+          },
+          {
+            "id": 2,
+            "title": "Define Rust Structs for VDF Structures",
+            "description": "Create Rust structs that represent common VDF structures such as launch options and configurations.",
+            "dependencies": [
+              1
+            ],
+            "details": "Use serde::Deserialize to annotate structs. For example, #[derive(Deserialize)] struct Config { games: HashMap<u32, GameConfig> }, where GameConfig includes fields like launch_options: String. Ensure structs handle optional fields and nested maps.",
+            "status": "done",
+            "testStrategy": "Unit tests to serialize and deserialize sample structs.",
+            "parentId": "undefined",
+            "updatedAt": "2026-01-07T17:17:59.322Z"
+          },
+          {
+            "id": 3,
+            "title": "Implement VDF Parsing Function",
+            "description": "Develop a function to read and parse VDF files using the added crate.",
+            "dependencies": [
+              2
+            ],
+            "details": "Implement fn parse_vdf<T: DeserializeOwned>(path: &Path) -> Result<T> { let data = fs::read_to_string(path)?; from_vdf(&data) }. Include error handling for file reading and parsing errors.",
+            "status": "done",
+            "testStrategy": "Unit tests with sample VDF strings to check parsing success and failure cases.",
+            "parentId": "undefined",
+            "updatedAt": "2026-01-07T17:17:59.495Z"
+          },
+          {
+            "id": 4,
+            "title": "Handle Nested Key-Values in Parsing",
+            "description": "Extend the parsing logic to properly manage nested key-value structures in VDF files.",
+            "dependencies": [
+              3
+            ],
+            "details": "Ensure structs support nested HashMaps or custom types for recursion. Test with deeply nested VDF examples to verify that all levels are parsed correctly without data loss.",
+            "status": "done",
+            "testStrategy": "Integration tests using nested VDF files to validate structure integrity.",
+            "parentId": "undefined",
+            "updatedAt": "2026-01-07T17:17:59.959Z"
+          },
+          {
+            "id": 5,
+            "title": "Ensure Compatibility with 2023 Steam VDF Formats",
+            "description": "Verify and adjust parsing for compatibility with the latest Steam VDF formats as of 2023.",
+            "dependencies": [
+              4
+            ],
+            "details": "Research Steam's VDF changes post-2023, update structs and parsing logic if needed. Use real Steam config.vdf samples from 2023 to test and confirm no breaking changes or deprecated fields.",
+            "status": "done",
+            "testStrategy": "Compatibility tests with archived 2023 VDF files to ensure accurate parsing.",
+            "parentId": "undefined",
+            "updatedAt": "2026-01-07T17:18:00.166Z"
+          }
+        ],
+        "updatedAt": "2026-01-07T17:18:00.166Z"
+      },
+      {
+        "id": "14",
+        "title": "Implement Launch Parameter Optimization Logic",
+        "description": "Develop logic to analyze game data and generate optimal launch parameters.",
+        "details": "Based on game ID and system info, suggest parameters like PROTON_USE_WINED3D=1 or GAMEMODE=1. Use a rules-based system or simple ML if needed, but keep direct: match game against known optimizations. Pseudo-code: fn optimize_params(game_id: u32, system_info: &SystemInfo) -> String { match game_id { 123 => \"-windowed -w 1920\".to_string(), _ => if system_info.has_gamemode { \"gamemoderun %command%\".to_string() } else { String::new() } } } Research up-to-date optimizations from ProtonDB or similar as of 2023.",
+        "testStrategy": "Unit tests with various game IDs and system mocks to verify parameter generation; manual validation against known good params.",
+        "priority": "high",
+        "dependencies": [
+          "13"
+        ],
+        "status": "done",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Research Optimizations from ProtonDB",
+            "description": "Gather up-to-date launch parameter optimizations for various games from ProtonDB and similar sources as of 2023.",
+            "dependencies": [],
+            "details": "Review ProtonDB reports for popular games, noting recommended parameters like PROTON_USE_WINED3D=1 or GAMEMODE=1. Compile a list of game IDs and their optimal parameters, focusing on common issues like compatibility and performance.",
+            "status": "done",
+            "testStrategy": null,
+            "parentId": "undefined",
+            "updatedAt": "2026-01-07T17:26:08.787Z"
+          },
+          {
+            "id": 2,
+            "title": "Define Data Structures for Optimizations",
+            "description": "Create Rust structs to hold optimization rules based on game ID and system info.",
+            "dependencies": [
+              1
+            ],
+            "details": "Design enums or structs for parameters, such as a HashMap<u32, Vec<String>> for game-specific params, and incorporate system info flags like has_gamemode or GPU type to conditionally apply rules.",
+            "status": "done",
+            "testStrategy": "Unit tests to verify struct serialization and deserialization.",
+            "parentId": "undefined",
+            "updatedAt": "2026-01-07T17:26:08.970Z"
+          },
+          {
+            "id": 3,
+            "title": "Implement Matching Logic",
+            "description": "Develop the core function to match game ID against known optimizations.",
+            "dependencies": [
+              2
+            ],
+            "details": "Implement the optimize_params function using match statements for specific game IDs, falling back to general rules based on system info, as per the provided pseudo-code. Ensure it returns a string of concatenated parameters.",
+            "status": "done",
+            "testStrategy": "Unit tests with mocked game IDs to check output strings.",
+            "parentId": "undefined",
+            "updatedAt": "2026-01-07T17:26:09.130Z"
+          },
+          {
+            "id": 4,
+            "title": "Integrate System Info Checks",
+            "description": "Add logic to incorporate system information into parameter generation.",
+            "dependencies": [
+              3
+            ],
+            "details": "Extend the function to use SystemInfo struct, checking for features like GameMode availability and applying parameters accordingly, such as prefixing with 'gamemoderun' if supported.",
+            "status": "done",
+            "testStrategy": "Unit tests with various SystemInfo mocks to validate conditional logic.",
+            "parentId": "undefined",
+            "updatedAt": "2026-01-07T17:26:09.317Z"
+          },
+          {
+            "id": 5,
+            "title": "Validate and Refine Optimization Logic",
+            "description": "Test the implemented logic against known good parameters and refine as needed.",
+            "dependencies": [
+              4
+            ],
+            "details": "Compare generated parameters with researched data for accuracy, adjust rules for edge cases, and ensure the logic handles unknown games gracefully by returning empty or default strings.",
+            "status": "done",
+            "testStrategy": "Manual validation against ProtonDB data and integration tests.",
+            "parentId": "undefined",
+            "updatedAt": "2026-01-07T17:26:09.518Z"
+          }
+        ],
+        "updatedAt": "2026-01-07T17:26:09.518Z"
+      },
+      {
+        "id": "15",
+        "title": "Implement Writing to VDF Files",
+        "description": "Create functionality to modify and write launch options to Steam's VDF files.",
+        "details": "Use keyvalues-serde to serialize and write VDF. Update the 'UserConfig' section in config.vdf or per-game configs. Pseudo-code: fn write_launch_options(game_id: u32, params: &str, vdf_path: &Path) -> Result<()> { let mut config: Config = parse_vdf(vdf_path)?; config.games[game_id].launch_options = params.to_string(); let data = to_vdf(&config)?; fs::write(vdf_path, data) } Handle backups and atomic writes for safety.",
+        "testStrategy": "Integration tests with temporary files to verify modifications without corrupting real data; diff checks on output.",
+        "priority": "high",
+        "dependencies": [
+          "13",
+          "14"
+        ],
+        "status": "pending",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Integrate keyvalues-serde for Serialization",
+            "description": "Add the keyvalues-serde crate to the project dependencies and set up serialization functionality.",
+            "dependencies": [],
+            "details": "Update the Cargo.toml file to include keyvalues-serde. Implement a helper function to serialize Rust structs to VDF format using to_vdf from the crate. Ensure compatibility with the parsing logic from Task 13.",
+            "status": "pending",
+            "testStrategy": null,
+            "parentId": "undefined"
+          },
+          {
+            "id": 2,
+            "title": "Define VDF Configuration Structs",
+            "description": "Create Rust structs that represent the structure of Steam's VDF files, focusing on UserConfig and launch options.",
+            "dependencies": [
+              1
+            ],
+            "details": "Define structs like Config with fields for games as a HashMap<u32, GameConfig>, where GameConfig has launch_options as String. Use serde attributes for proper serialization and deserialization.",
+            "status": "pending",
+            "testStrategy": "Unit tests to verify struct serialization matches expected VDF output.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 3,
+            "title": "Implement Update Launch Options Function",
+            "description": "Develop the core function to load, modify, and prepare VDF data for writing launch options.",
+            "dependencies": [
+              2
+            ],
+            "details": "Based on pseudo-code: Load config using parse_vdf from Task 13, update config.games[game_id].launch_options with params, then serialize to VDF string using to_vdf. Handle cases for config.vdf or per-game files.",
+            "status": "pending",
+            "testStrategy": "Integration tests with mock VDF data to check updates.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 4,
+            "title": "Add Backup Mechanism for VDF Files",
+            "description": "Implement a system to create backups of VDF files before modifications to prevent data loss.",
+            "dependencies": [
+              3
+            ],
+            "details": "Before writing, copy the original file to a backup path like vdf_path.with_extension(\"vdf.bak\"). Use fs::copy and handle errors. Include logic to restore from backup if write fails.",
+            "status": "pending",
+            "testStrategy": null,
+            "parentId": "undefined"
+          },
+          {
+            "id": 5,
+            "title": "Implement Atomic Write with Error Handling",
+            "description": "Ensure writes to VDF files are atomic and safe, incorporating backups and proper error management.",
+            "dependencies": [
+              4
+            ],
+            "details": "Use temp files for atomic writes: Write to a temp file, then rename to original. Integrate with backup: backup first, write temp, rename. Use std::fs::write and std::fs::rename, with Result for error handling.",
+            "status": "pending",
+            "testStrategy": "Tests simulating file writes and failures to verify atomicity and backups.",
+            "parentId": "undefined"
+          }
+        ]
+      },
+      {
+        "id": "16",
+        "title": "Implement Linux Distribution Detection",
+        "description": "Develop a function to identify the user's Linux distribution.",
+        "details": "Read /etc/os-release or use sysinfo crate. Map to known distros for tool compatibility. Pseudo-code: fn detect_distro() -> String { let release = fs::read_to_string(\"/etc/os-release\")?; for line in release.lines() { if line.starts_with(\"ID=\") { return line.split('=').nth(1).unwrap().to_string(); } } \"unknown\".to_string() } Use up-to-date sysinfo 0.30+ for robustness.",
+        "testStrategy": "Unit tests with mocked files; test on multiple distro images if possible.",
+        "priority": "medium",
+        "dependencies": [],
+        "status": "pending",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Add sysinfo crate dependency",
+            "description": "Include the sysinfo crate in the project dependencies to enable robust system information retrieval.",
+            "dependencies": [],
+            "details": "Update the Cargo.toml file to include sysinfo under [dependencies] with version \"0.30\" or higher. Run 'cargo update' to fetch the crate.",
+            "status": "pending",
+            "testStrategy": null,
+            "parentId": "undefined"
+          },
+          {
+            "id": 2,
+            "title": "Implement /etc/os-release file reading",
+            "description": "Create a helper function to read and extract the distribution ID from the /etc/os-release file.",
+            "dependencies": [],
+            "details": "Use std::fs::read_to_string to load the file content. Iterate through lines, find the one starting with \"ID=\", split and extract the value. Handle file not found or parse errors by returning \"unknown\".",
+            "status": "pending",
+            "testStrategy": "Unit tests with mocked file system to simulate different /etc/os-release contents and error cases.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 3,
+            "title": "Implement distro detection using sysinfo",
+            "description": "Develop a function to detect the Linux distribution using the sysinfo crate as an alternative method.",
+            "dependencies": [
+              1
+            ],
+            "details": "Instantiate a sysinfo::System object with System::new_all(). Retrieve the distribution information using system.distribution_id() or equivalent methods from sysinfo 0.30+. Handle cases where information is unavailable.",
+            "status": "pending",
+            "testStrategy": "Unit tests mocking sysinfo outputs for various distributions.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 4,
+            "title": "Create mapping for known distributions",
+            "description": "Build a mapping mechanism to standardize detected distribution IDs to known distro names for compatibility checks.",
+            "dependencies": [
+              2,
+              3
+            ],
+            "details": "Use a HashMap or match statement to map raw IDs (e.g., \"ubuntu\", \"fedora\") to standardized names or enums. Include common variants and aliases for better tool compatibility, such as mapping \"debian\" derivatives.",
+            "status": "pending",
+            "testStrategy": "Unit tests verifying mapping accuracy for a set of input IDs.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 5,
+            "title": "Integrate detection logic into detect_distro function",
+            "description": "Combine the file-based and sysinfo-based detection with mapping into a single robust function.",
+            "dependencies": [
+              4
+            ],
+            "details": "Implement fn detect_distro() -> String that first attempts /etc/os-release parsing, falls back to sysinfo if needed, applies the mapping, and returns the distro name or \"unknown\". Ensure error handling and compatibility with the provided pseudo-code structure.",
+            "status": "pending",
+            "testStrategy": "Integration tests with mocked environments simulating different Linux distros and failure scenarios.",
+            "parentId": "undefined"
+          }
+        ]
+      },
+      {
+        "id": "17",
+        "title": "Implement Package Detection for Gaming Tools",
+        "description": "Check for installed packages like MangoHUD and GameMode.",
+        "details": "Use Command::new('which') or 'pkg-config' to check presence. Distro-specific: for Ubuntu use dpkg, etc. Pseudo-code: fn is_package_installed(pkg: &str, distro: &str) -> bool { match distro { \"ubuntu\" => Command::new(\"dpkg\").args([\"-s\", pkg]).status().map(|s| s.success()).unwrap_or(false), _ => Command::new(\"which\").arg(pkg).status().map(|s| s.success()).unwrap_or(false) } } Check MangoHUD, gamemoded, etc.",
+        "testStrategy": "Unit tests with mocked command outputs; integration on test systems.",
+        "priority": "medium",
+        "dependencies": [
+          "16"
+        ],
+        "status": "pending",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Research and List Gaming Tool Packages",
+            "description": "Identify and compile a list of essential gaming tool packages such as MangoHUD and GameMode to be checked for installation.",
+            "dependencies": [],
+            "details": "Review documentation and common Linux gaming setups to list packages like 'mangohud', 'gamemode', 'pkg-config' if needed. Store them in a constant array or enum for easy access in the detection logic.",
+            "status": "pending",
+            "testStrategy": "Unit tests to verify the list contains expected packages and handles additions correctly.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 2,
+            "title": "Implement Linux Distribution Detection",
+            "description": "Create a function to detect the current Linux distribution for distro-specific package checks.",
+            "dependencies": [],
+            "details": "Read from /etc/os-release or use sysinfo crate to determine distro name, returning a string like 'ubuntu' or 'fedora'. Handle cases where detection fails by falling back to a default.",
+            "status": "pending",
+            "testStrategy": "Unit tests with mocked file contents to simulate different distributions.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 3,
+            "title": "Implement Generic Package Check Using 'which'",
+            "description": "Develop a function to check package installation using the 'which' command for general cases.",
+            "dependencies": [
+              2
+            ],
+            "details": "Use std::process::Command to run 'which' with the package name, checking if the status is successful. Handle errors gracefully, returning false if the command fails or package is not found.",
+            "status": "pending",
+            "testStrategy": "Unit tests with mocked command outputs to simulate installed and missing packages.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 4,
+            "title": "Implement Distro-Specific Package Checks",
+            "description": "Add distro-specific logic, such as using 'dpkg' for Ubuntu, to verify package installation.",
+            "dependencies": [
+              2,
+              3
+            ],
+            "details": "Extend the check logic with a match on distro: for 'ubuntu', use Command::new('dpkg').args(['-s', pkg]) and check success. Add support for other distros like 'fedora' using 'rpm' if applicable.",
+            "status": "pending",
+            "testStrategy": "Unit tests mocking distro and command outputs for different scenarios.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 5,
+            "title": "Integrate Package Detection Function",
+            "description": "Combine all components into a single is_package_installed function and apply it to the list of gaming tools.",
+            "dependencies": [
+              1,
+              4
+            ],
+            "details": "Implement the function as per pseudo-code, taking pkg and distro, then create a wrapper to check all listed packages and return a map or vec of results. Ensure it's reusable in the application.",
+            "status": "pending",
+            "testStrategy": "Integration tests on test systems and unit tests with full mocking to verify overall detection accuracy.",
+            "parentId": "undefined"
+          }
+        ]
+      },
+      {
+        "id": "18",
+        "title": "Set Up Local Storage for Performance Data",
+        "description": "Implement a local database to store performance statistics.",
+        "details": "Use rusqlite crate for SQLite DB in app data dir. Schema: table performances (game_id, timestamp, fps_avg, params, notes). Pseudo-code: fn init_db() -> Connection { let path = tauri::api::path::data_dir().unwrap().join(\"protonbuddy.db\"); Connection::open(&path)?; conn.execute(\"CREATE TABLE IF NOT EXISTS performances (...) \", [])?; conn } Up-to-date rusqlite 0.31+.",
+        "testStrategy": "Unit tests for DB creation and queries; ensure no data loss on multiple runs.",
+        "priority": "medium",
+        "dependencies": [],
+        "status": "pending",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Add rusqlite Crate Dependency",
+            "description": "Include the rusqlite crate in the project's Cargo.toml file with the specified version.",
+            "dependencies": [],
+            "details": "Update Cargo.toml to add 'rusqlite = \"0.31\"' or higher, ensuring compatibility with the project's Rust version. Run cargo build to verify the dependency is correctly integrated.",
+            "status": "pending",
+            "testStrategy": null,
+            "parentId": "undefined"
+          },
+          {
+            "id": 2,
+            "title": "Determine Database File Path",
+            "description": "Use Tauri's API to resolve the path for the database file in the app data directory.",
+            "dependencies": [
+              1
+            ],
+            "details": "Implement a function to get the data directory using tauri::api::path::data_dir() and append 'protonbuddy.db' to it. Handle any potential errors in path resolution.",
+            "status": "pending",
+            "testStrategy": "Unit test to verify the path is correctly formed and exists or can be created.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 3,
+            "title": "Implement Database Connection Function",
+            "description": "Create a function to open a connection to the SQLite database at the resolved path.",
+            "dependencies": [
+              2
+            ],
+            "details": "Write the init_db function that uses rusqlite::Connection::open to connect to the database. Include error handling for connection failures.",
+            "status": "pending",
+            "testStrategy": null,
+            "parentId": "undefined"
+          },
+          {
+            "id": 4,
+            "title": "Define and Create Database Schema",
+            "description": "Execute SQL to create the performances table if it does not exist.",
+            "dependencies": [
+              3
+            ],
+            "details": "In the init_db function, after opening the connection, execute a CREATE TABLE IF NOT EXISTS statement with columns: game_id, timestamp, fps_avg, params, notes. Ensure the SQL is correctly formatted.",
+            "status": "pending",
+            "testStrategy": "Unit tests to check table creation and schema verification.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 5,
+            "title": "Implement Data Insertion Function",
+            "description": "Add a function to insert performance data into the database.",
+            "dependencies": [
+              4
+            ],
+            "details": "Create a method that takes performance data parameters and uses prepared statements to insert into the performances table, ensuring data integrity and handling insertions safely.",
+            "status": "pending",
+            "testStrategy": "Unit tests for inserting data and querying to verify no data loss.",
+            "parentId": "undefined"
+          }
+        ]
+      },
+      {
+        "id": "19",
+        "title": "Integrate MangoHUD for Launch Parameters",
+        "description": "Add optional MangoHUD parameters to game launches if installed.",
+        "details": "If MangoHUD detected, append 'MANGOHUD=1' to params. Collect stats via logs. Pseudo-code: fn add_mangohud(params: &mut String, has_mangohud: bool) { if has_mangohud { params.push_str(\" MANGOHUD=1\"); } } Integrate with optimization logic.",
+        "testStrategy": "Unit tests for parameter appending; manual test with MangoHUD installed.",
+        "priority": "medium",
+        "dependencies": [
+          "14",
+          "17"
+        ],
+        "status": "pending",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Detect MangoHUD Installation",
+            "description": "Implement a function to check if MangoHUD is installed on the system.",
+            "dependencies": [],
+            "details": "Create a detection mechanism using system commands or package managers to verify MangoHUD presence. Handle different distributions like Ubuntu or Fedora.",
+            "status": "pending",
+            "testStrategy": "Unit tests with mocked system calls.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 2,
+            "title": "Modify Launch Parameters for MangoHUD",
+            "description": "Append 'MANGOHUD=1' to the launch parameters if MangoHUD is detected.",
+            "dependencies": [
+              1
+            ],
+            "details": "Update the parameter string in the game launch function based on the detection result. Use the provided pseudo-code as a base: fn add_mangohud(params: &mut String, has_mangohud: bool) { if has_mangohud { params.push_str(\" MANGOHUD=1\"); } }",
+            "status": "pending",
+            "testStrategy": "Unit tests for parameter appending logic.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 3,
+            "title": "Implement Stats Collection via Logs",
+            "description": "Set up logging to collect performance stats when MangoHUD is enabled.",
+            "dependencies": [
+              2
+            ],
+            "details": "Configure MangoHUD to output logs and integrate log parsing into the application's optimization module to gather statistics like FPS and CPU usage.",
+            "status": "pending",
+            "testStrategy": "Integration tests with sample logs.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 4,
+            "title": "Integrate with Optimization Logic",
+            "description": "Incorporate MangoHUD parameters into the overall parameter optimization process.",
+            "dependencies": [
+              1,
+              2,
+              3
+            ],
+            "details": "Link this functionality with existing optimization tasks (e.g., referencing Task 27 for system checks). Ensure that MangoHUD is considered in param adjustments based on detected tools.",
+            "status": "pending",
+            "testStrategy": "Manual tests with optimization scenarios.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 5,
+            "title": "Develop Comprehensive Testing",
+            "description": "Create and execute tests for the entire MangoHUD integration.",
+            "dependencies": [
+              4
+            ],
+            "details": "Include unit tests for detection and parameter modification, integration tests for logging, and manual verification with MangoHUD installed to ensure seamless operation.",
+            "status": "pending",
+            "testStrategy": null,
+            "parentId": "undefined"
+          }
+        ]
+      },
+      {
+        "id": "20",
+        "title": "Implement Performance Data Collection",
+        "description": "Collect and store game performance statistics using MangoHUD.",
+        "details": "Parse MangoHUD output logs after game sessions, extract metrics like FPS, and store in DB. Use tauri invoke to trigger collection. Pseudo-code: fn collect_stats(game_id: u32, log_path: &Path) { let logs = fs::read_to_string(log_path)?; let fps = parse_fps_from_logs(&logs); db_insert(game_id, now(), fps, current_params); }",
+        "testStrategy": "Unit tests with sample logs; integration with mock game launch.",
+        "priority": "medium",
+        "dependencies": [
+          "18",
+          "19"
+        ],
+        "status": "pending",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Develop Log File Reading Function",
+            "description": "Create a Rust function to read the MangoHUD output log file after a game session.",
+            "dependencies": [],
+            "details": "Implement a function that takes the log_path as input, uses fs::read_to_string to load the file contents, and handles potential file reading errors with proper error propagation using Result type.",
+            "status": "pending",
+            "testStrategy": "Unit tests to verify file reading with sample log files and error cases like non-existent files.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 2,
+            "title": "Implement Metrics Parsing Logic",
+            "description": "Parse key performance metrics such as FPS from the loaded log contents.",
+            "dependencies": [
+              1
+            ],
+            "details": "Develop a parsing function parse_fps_from_logs that processes the log string, extracts average FPS and other relevant metrics using string manipulation or regex, assuming standard MangoHUD log format.",
+            "status": "pending",
+            "testStrategy": "Unit tests with predefined log strings to check accurate extraction of FPS values and handling of malformed logs.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 3,
+            "title": "Create Database Insertion Function",
+            "description": "Insert the extracted performance data into the database.",
+            "dependencies": [
+              2
+            ],
+            "details": "Build a db_insert function that takes game_id, timestamp (using now()), fps, and current_params, then executes an SQL insert query to store the data in the performances table.",
+            "status": "pending",
+            "testStrategy": "Integration tests with a mock database to ensure data is inserted correctly without errors.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 4,
+            "title": "Integrate Tauri Invoke for Collection Trigger",
+            "description": "Set up Tauri command to invoke the collection process post-game session.",
+            "dependencies": [
+              3
+            ],
+            "details": "Define a Tauri invoke handler that calls the collect_stats function with game_id and log_path, ensuring it's triggered after game launch via existing game session management.",
+            "status": "pending",
+            "testStrategy": "Integration tests simulating game session end to verify the invoke triggers collection and data storage.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 5,
+            "title": "Add Error Handling and Validation",
+            "description": "Incorporate comprehensive error handling and input validation for the entire collection process.",
+            "dependencies": [
+              4
+            ],
+            "details": "Enhance all functions with try-catch like patterns using ? operator, validate inputs like game_id and log_path, and add logging for debugging purposes in case of failures during collection.",
+            "status": "pending",
+            "testStrategy": "Unit and integration tests focusing on error scenarios, such as invalid paths or parsing failures, to ensure graceful handling.",
+            "parentId": "undefined"
+          }
+        ]
+      },
+      {
+        "id": "21",
+        "title": "Implement Performance Tracking Logic",
+        "description": "Analyze stored data to detect performance changes over time.",
+        "details": "Query DB for historical data, compute deltas for updates or params changes. Flag regressions. Pseudo-code: fn track_changes(game_id: u32) -> Vec<Change> { let history = db_query(\"SELECT * FROM performances WHERE game_id = ? ORDER BY timestamp\", [game_id])?; let mut changes = Vec::new(); for i in 1..history.len() { let delta = history[i].fps - history[i-1].fps; if delta < -5 { changes.push(Change::Regression(delta)); } } changes }",
+        "testStrategy": "Unit tests with mock DB data to verify change detection logic.",
+        "priority": "medium",
+        "dependencies": [
+          "20"
+        ],
+        "status": "pending",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Define Data Structures for Performance History and Changes",
+            "description": "Create Rust structs to represent performance history entries and detected changes.",
+            "dependencies": [],
+            "details": "Define a struct for PerformanceEntry with fields like timestamp, fps, game_id, etc. Also, define an enum or struct for Change, such as Regression with delta value. Ensure they are serializable if needed for DB interactions.",
+            "status": "pending",
+            "testStrategy": "Validate struct definitions with compilation checks and basic instantiation tests.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 2,
+            "title": "Implement Database Query for Historical Data",
+            "description": "Write a function to query the database for performance history of a given game ID.",
+            "dependencies": [
+              1
+            ],
+            "details": "Use a database crate like rusqlite or diesel to execute a SQL query: SELECT * FROM performances WHERE game_id = ? ORDER BY timestamp. Return a vector of PerformanceEntry structs. Handle errors appropriately with Result types.",
+            "status": "pending",
+            "testStrategy": "Unit tests with a mock database to verify query execution and data retrieval.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 3,
+            "title": "Develop Delta Calculation Logic",
+            "description": "Implement logic to compute differences between consecutive performance entries.",
+            "dependencies": [
+              2
+            ],
+            "details": "In the track_changes function, iterate over the history vector starting from index 1, calculate delta = current.fps - previous.fps, and collect deltas for further processing. Ensure the function handles empty or single-entry histories gracefully.",
+            "status": "pending",
+            "testStrategy": "Unit tests with sample history data to check delta computations.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 4,
+            "title": "Implement Regression Flagging Mechanism",
+            "description": "Add logic to flag significant performance regressions based on delta thresholds.",
+            "dependencies": [
+              3
+            ],
+            "details": "Within the loop, if delta < -5, push a Change::Regression(delta) to the changes vector. Consider configurable thresholds and possibly other types of changes like improvements. Return the vector of changes.",
+            "status": "pending",
+            "testStrategy": "Unit tests simulating various delta scenarios to verify flagging accuracy.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 5,
+            "title": "Integrate and Test Performance Tracking Function",
+            "description": "Combine all parts into the complete track_changes function and add comprehensive tests.",
+            "dependencies": [
+              4
+            ],
+            "details": "Assemble the function using the query, delta calculation, and flagging logic. Add error handling for DB queries. Write unit tests using mock DB data to verify the entire function detects changes correctly as per the pseudo-code.",
+            "status": "pending",
+            "testStrategy": "Integration tests with mock DB to ensure end-to-end functionality.",
+            "parentId": "undefined"
+          }
+        ]
+      },
+      {
+        "id": "22",
+        "title": "Create Tauri Commands for Backend-Frontend Communication",
+        "description": "Define Tauri commands to expose backend functions to Vue.js frontend.",
+        "details": "In main.rs, use tauri::command macro for functions like scan_games, optimize_game. Pseudo-code: #[tauri::command] fn scan_games() -> Vec<Game> { ... } fn main() { tauri::Builder::default().invoke_handler(tauri::generate_handler![scan_games, ...]).run(...); } Use Tauri v1.7+.",
+        "testStrategy": "Integration tests calling commands from JS side; ensure error handling.",
+        "priority": "high",
+        "dependencies": [],
+        "status": "done",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Update Tauri to Version 1.7+",
+            "description": "Ensure the project dependencies include Tauri version 1.7 or higher for compatibility.",
+            "dependencies": [],
+            "details": "In the Cargo.toml file, update the tauri crate dependency to version \"1.7\" or the latest stable version above it. Run cargo update to apply changes.",
+            "status": "done",
+            "testStrategy": "Verify version in Cargo.lock and build the project to confirm no dependency errors.",
+            "parentId": "undefined",
+            "updatedAt": "2026-01-07T14:34:48.696Z"
+          },
+          {
+            "id": 2,
+            "title": "Import Necessary Tauri Modules",
+            "description": "Import required modules from the Tauri crate in the main.rs file.",
+            "dependencies": [
+              1
+            ],
+            "details": "At the top of main.rs, add use statements such as use tauri::{command, Builder, generate_handler}; this sets up the foundation for defining commands.",
+            "status": "done",
+            "testStrategy": null,
+            "parentId": "undefined",
+            "updatedAt": "2026-01-07T14:34:48.780Z"
+          },
+          {
+            "id": 3,
+            "title": "Define scan_games Tauri Command",
+            "description": "Implement the scan_games function using the tauri::command macro to scan for Steam games.",
+            "dependencies": [
+              2
+            ],
+            "details": "In main.rs, write #[tauri::command] fn scan_games() -> Vec<Game> { // Implement logic to scan Steam library and return a vector of Game structs; handle any scanning errors appropriately. }",
+            "status": "done",
+            "testStrategy": "Unit test the function in Rust to ensure it returns expected game data without frontend invocation.",
+            "parentId": "undefined",
+            "updatedAt": "2026-01-07T14:34:49.002Z"
+          },
+          {
+            "id": 4,
+            "title": "Define optimize_game Tauri Command",
+            "description": "Implement the optimize_game function using the tauri::command macro for game optimization.",
+            "dependencies": [
+              2
+            ],
+            "details": "In main.rs, add #[tauri::command] fn optimize_game(game_id: String) -> Result<String, String> { // Logic to optimize the specified game and return success or error message. }",
+            "status": "done",
+            "testStrategy": "Unit test in Rust to validate optimization logic and error handling for invalid game IDs.",
+            "parentId": "undefined",
+            "updatedAt": "2026-01-07T14:34:49.366Z"
+          },
+          {
+            "id": 5,
+            "title": "Register Commands in Tauri Builder",
+            "description": "Set up the Tauri application builder to register the defined commands for invocation.",
+            "dependencies": [
+              3,
+              4
+            ],
+            "details": "In the main function, configure Builder::default().invoke_handler(generate_handler![scan_games, optimize_game]).run(tauri::generate_context!()) to enable frontend communication.",
+            "status": "done",
+            "testStrategy": "Integration test by calling commands from a mock JS environment to verify responses and error handling.",
+            "parentId": "undefined",
+            "updatedAt": "2026-01-07T14:34:49.593Z"
+          }
+        ],
+        "updatedAt": "2026-01-07T14:34:49.593Z"
+      },
+      {
+        "id": "23",
+        "title": "Develop Vue.js Component for Game List Display",
+        "description": "Create a Vue component to display scanned Steam games.",
+        "details": "Use Vue 3 composition API. Fetch data via Tauri invoke. <template><ul v-for=\"game in games\"><li>{{ game.name }}</li></ul></template> <script setup> const games = ref([]); onMounted(async () => { games.value = await invoke('scan_games'); }); </script>",
+        "testStrategy": "Unit tests with Vue Test Utils; mock Tauri invoke for data fetching.",
+        "priority": "medium",
+        "dependencies": [
+          "12",
+          "22"
+        ],
+        "status": "pending",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Set up Vue Component Structure",
+            "description": "Create the basic file structure for the Vue.js component.",
+            "dependencies": [],
+            "details": "Create a new .vue file named GameListDisplay.vue in the appropriate directory. Import necessary modules from Vue such as ref and onMounted. Ensure it uses Vue 3 composition API.",
+            "status": "pending",
+            "testStrategy": null,
+            "parentId": "undefined"
+          },
+          {
+            "id": 2,
+            "title": "Implement Game List Template",
+            "description": "Add the HTML template to display the list of games.",
+            "dependencies": [
+              1
+            ],
+            "details": "In the template section, use a ul element with v-for to iterate over the games array, displaying each game's name in an li element. Follow the provided snippet: <ul v-for=\"game in games\"><li>{{ game.name }}</li></ul>.",
+            "status": "pending",
+            "testStrategy": "Verify rendering with Vue Test Utils by checking if the list elements are present when games data is provided.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 3,
+            "title": "Implement Data Fetching Logic",
+            "description": "Set up the script to fetch game data using Tauri.",
+            "dependencies": [
+              2
+            ],
+            "details": "In the script setup, define a reactive ref for games as an empty array. Use onMounted hook to asynchronously invoke the 'scan_games' Tauri command and assign the result to games.value. Follow the provided code snippet.",
+            "status": "pending",
+            "testStrategy": "Mock Tauri invoke in unit tests to simulate data fetching and assert that games ref is updated correctly.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 4,
+            "title": "Add Loading and Error Handling",
+            "description": "Incorporate states for loading and error scenarios in the component.",
+            "dependencies": [
+              3
+            ],
+            "details": "Introduce reactive refs for loading (boolean) and error (string or null). Set loading to true before invoke, false after. Catch errors from the invoke promise and set error message. Update template to show loading spinner or error message accordingly.",
+            "status": "pending",
+            "testStrategy": "Unit tests to simulate successful fetch, error scenarios, and verify UI updates for loading and error states using Vue Test Utils.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 5,
+            "title": "Write Unit Tests for Component",
+            "description": "Create comprehensive unit tests for the entire component.",
+            "dependencies": [
+              4
+            ],
+            "details": "Use Vue Test Utils to mount the component. Write tests for rendering the game list, data fetching with mocked Tauri, loading states, error handling, and ensure the component behaves as expected under different conditions.",
+            "status": "pending",
+            "testStrategy": "Integration of all tests: mock dependencies, assert DOM structure, and component state changes.",
+            "parentId": "undefined"
+          }
+        ]
+      },
+      {
+        "id": "24",
+        "title": "Implement UI for Applying Launch Optimizations",
+        "description": "Create Vue interface to select games and apply optimized parameters.",
+        "details": "Button to trigger optimization, call Tauri command to write VDF. Show confirmation. Use Vuex or Pinia for state if needed, but keep simple.",
+        "testStrategy": "E2E tests with Cypress to simulate user interactions; verify backend calls.",
+        "priority": "medium",
+        "dependencies": [
+          "15",
+          "23"
+        ],
+        "status": "pending",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Create Vue Component for Optimization UI",
+            "description": "Develop the main Vue component that serves as the interface for selecting games and applying launch optimizations.",
+            "dependencies": [],
+            "details": "Use Vue 3 to create a new component, e.g., OptimizationView.vue. Include basic layout with sections for game selection and action buttons. Ensure it integrates with the existing app routing or dashboard.",
+            "status": "pending",
+            "testStrategy": "Unit tests with Vue Test Utils to verify component renders correctly.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 2,
+            "title": "Implement Game Selection Mechanism",
+            "description": "Add functionality to display and select games from the user's Steam library.",
+            "dependencies": [
+              1
+            ],
+            "details": "Fetch the list of games via a Tauri command or API call. Use a searchable list or dropdown with multi-select capabilities, binding selections to component state using v-model.",
+            "status": "pending",
+            "testStrategy": "E2E tests with Cypress to simulate selecting games and verify UI updates.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 3,
+            "title": "Set Up State Management for Selections",
+            "description": "Integrate Pinia for managing selected games and optimization states to keep the UI simple and reactive.",
+            "dependencies": [
+              1,
+              2
+            ],
+            "details": "Create a Pinia store named optimizationStore with state for selectedGames array. Add actions to add/remove games and getters for formatted selections. Inject the store into the component.",
+            "status": "pending",
+            "testStrategy": "Unit tests for store actions and getters using Pinia testing utilities.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 4,
+            "title": "Add Button to Trigger Optimizations",
+            "description": "Implement the button that applies optimized launch parameters to selected games.",
+            "dependencies": [
+              2,
+              3
+            ],
+            "details": "Add a button with click handler that invokes a Tauri command to generate parameters (based on task 14) and write to VDF files (using task 15 logic). Handle asynchronous calls with loading states.",
+            "status": "pending",
+            "testStrategy": "E2E tests with Cypress to click the button and mock/verify Tauri invoke calls.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 5,
+            "title": "Implement Confirmation and Feedback UI",
+            "description": "Add a confirmation dialog before applying changes and display success or error messages afterward.",
+            "dependencies": [
+              4
+            ],
+            "details": "Use a Vue modal component for confirmation prompt. After the Tauri command succeeds, show a notification toast with confirmation message. Handle errors by displaying alerts.",
+            "status": "pending",
+            "testStrategy": "E2E tests with Cypress to interact with dialog and verify feedback messages.",
+            "parentId": "undefined"
+          }
+        ]
+      },
+      {
+        "id": "25",
+        "title": "Develop UI for Performance Monitoring",
+        "description": "Create Vue component to display performance history and changes.",
+        "details": "Chart using Chart.js for FPS over time. Fetch data via Tauri command. Highlight regressions.",
+        "testStrategy": "Unit tests for component rendering; integration tests for data display.",
+        "priority": "medium",
+        "dependencies": [
+          "21",
+          "23"
+        ],
+        "status": "pending",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Set up Vue Component Structure",
+            "description": "Create the basic Vue component file and structure for the performance monitoring UI.",
+            "dependencies": [],
+            "details": "Use Vue 3 composition API to initialize the component. Include necessary imports and setup for template, script, and style sections.",
+            "status": "pending",
+            "testStrategy": "Unit tests for component mounting and basic rendering using Vue Test Utils.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 2,
+            "title": "Integrate Chart.js Library",
+            "description": "Install and integrate Chart.js into the Vue component for rendering charts.",
+            "dependencies": [
+              1
+            ],
+            "details": "Install Chart.js via npm, import it into the component, and prepare a canvas element in the template for the chart.",
+            "status": "pending",
+            "testStrategy": "Verify Chart.js initialization and basic chart rendering in isolation.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 3,
+            "title": "Implement Data Fetching via Tauri",
+            "description": "Add functionality to fetch performance data using Tauri commands.",
+            "dependencies": [
+              1
+            ],
+            "details": "Use Tauri's invoke function to call a backend command that retrieves FPS history data. Store the data in a reactive state using ref or reactive.",
+            "status": "pending",
+            "testStrategy": "Mock Tauri invoke in tests to simulate data fetching and check state updates.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 4,
+            "title": "Render FPS Chart with Data",
+            "description": "Configure and render the FPS over time chart using the fetched data.",
+            "dependencies": [
+              2,
+              3
+            ],
+            "details": "Create a line chart with Chart.js, mapping the fetched FPS data to the chart's datasets. Update the chart when data is loaded, possibly using onMounted or watchers.",
+            "status": "pending",
+            "testStrategy": "Integration tests to ensure chart updates correctly with sample data.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 5,
+            "title": "Add Regression Highlighting",
+            "description": "Implement logic to highlight performance regressions in the chart.",
+            "dependencies": [
+              4
+            ],
+            "details": "Analyze the FPS data to detect drops or regressions, then use Chart.js annotations or custom plugins to visually highlight these points on the chart.",
+            "status": "pending",
+            "testStrategy": "Test regression detection algorithm and visual highlighting with predefined data sets.",
+            "parentId": "undefined"
+          }
+        ]
+      },
+      {
+        "id": "26",
+        "title": "Implement Error Handling and Logging",
+        "description": "Add robust error handling and logging to backend functions.",
+        "details": "Use anyhow crate for errors, tracing for logging. Log to file in app dir.",
+        "testStrategy": "Tests simulating errors to verify logging and user-friendly messages.",
+        "priority": "low",
+        "dependencies": [
+          "22"
+        ],
+        "status": "pending",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Add anyhow and tracing crates to dependencies",
+            "description": "Include the anyhow and tracing crates in the project's Cargo.toml file to enable error handling and logging functionalities.",
+            "dependencies": [],
+            "details": "Edit the Cargo.toml file to add dependencies: anyhow = \"1.0\", tracing = \"0.1\", and tracing-subscriber = \"0.3\". Ensure versions are compatible with the existing project setup.",
+            "status": "pending",
+            "testStrategy": null,
+            "parentId": "undefined"
+          },
+          {
+            "id": 2,
+            "title": "Configure tracing for file logging",
+            "description": "Set up the tracing subscriber to log events to a file located in the application directory.",
+            "dependencies": [
+              1
+            ],
+            "details": "Initialize the tracing subscriber in the main backend entry point using tracing_subscriber::fmt().with_writer() to a file path like \"app_dir/logs/backend.log\". Configure log levels such as info, warn, error, and set up rotation if necessary.",
+            "status": "pending",
+            "testStrategy": "Manually run the application and verify that a log file is created in the app directory with initial log entries.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 3,
+            "title": "Refactor backend functions to use anyhow for errors",
+            "description": "Update existing backend functions to incorporate anyhow for robust error handling and propagation.",
+            "dependencies": [
+              1
+            ],
+            "details": "Modify function signatures in modules related to tasks like VDF parsing (Task 13), launch parameter optimization (Task 14), and others to return anyhow::Result<T>. Use the ? operator for error propagation and add context where needed using anyhow::Context.",
+            "status": "pending",
+            "testStrategy": "Compile the code and run existing unit tests to ensure no regressions; add basic error simulation tests.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 4,
+            "title": "Insert logging statements throughout backend code",
+            "description": "Add appropriate logging calls using tracing macros in key backend functions.",
+            "dependencies": [
+              2,
+              3
+            ],
+            "details": "Incorporate tracing::info!, tracing::error!, tracing::debug!, etc., in functions such as those for package detection (Task 17), performance tracking (Task 21), and VDF writing (Task 15). Log entry/exit points, errors, and important events for better debugging.",
+            "status": "pending",
+            "testStrategy": "Execute backend functions and inspect the log file for expected log messages at various levels.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 5,
+            "title": "Implement tests for error handling and logging",
+            "description": "Create test cases to simulate errors and verify that they are handled and logged correctly.",
+            "dependencies": [
+              4
+            ],
+            "details": "Develop unit and integration tests that trigger errors (e.g., invalid VDF files, database query failures) and assert that anyhow errors are propagated correctly, user-friendly messages are generated, and logs contain relevant error details using tracing.",
+            "status": "pending",
+            "testStrategy": "Use test frameworks like Rust's built-in testing to simulate failures and check log outputs or captured traces for verification.",
+            "parentId": "undefined"
+          }
+        ]
+      },
+      {
+        "id": "27",
+        "title": "Integrate System Integration Checks into Optimization",
+        "description": "Incorporate distro and package detection into param optimization.",
+        "details": "Adjust params based on detected tools, e.g., use gamemoded if on systemd distro.",
+        "testStrategy": "Unit tests with mocked detections.",
+        "priority": "medium",
+        "dependencies": [
+          "14",
+          "17"
+        ],
+        "status": "pending",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Implement Distro Detection Mechanism",
+            "description": "Develop a function to detect the Linux distribution and check for systemd presence.",
+            "dependencies": [],
+            "details": "Create a Rust function that reads /etc/os-release or uses lsb_release to identify the distro. Specifically, check if it's a systemd-based distro by verifying the init system. Handle errors gracefully and provide fallback options.",
+            "status": "pending",
+            "testStrategy": "Unit tests with mocked file systems and command outputs.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 2,
+            "title": "Implement Package Detection for Tools",
+            "description": "Create detection logic for packages like gamemoded and others relevant to optimization.",
+            "dependencies": [
+              1
+            ],
+            "details": "Use package manager queries (e.g., dpkg, rpm, pacman) based on detected distro to check if tools like gamemoded are installed. Implement a modular checker that can be extended for other packages.",
+            "status": "pending",
+            "testStrategy": "Unit tests simulating package manager responses.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 3,
+            "title": "Integrate Detections into Optimization Logic",
+            "description": "Modify the parameter optimization function to incorporate detection results.",
+            "dependencies": [
+              2
+            ],
+            "details": "Update the param optimization module to call detection functions and store results. Ensure that the optimization logic conditionally includes parameters based on these detections, similar to MangoHUD integration in Task 19.",
+            "status": "pending",
+            "testStrategy": "Integration tests verifying logic flow with mocked detections.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 4,
+            "title": "Adjust Parameters Based on Detected Tools",
+            "description": "Implement parameter adjustments for detected tools like gamemoded.",
+            "dependencies": [
+              3
+            ],
+            "details": "In the optimization function, append specific parameters if tools are detected, e.g., add gamemoded flags if on systemd distro and gamemoded is installed. Ensure parameters are correctly formatted and appended to the launch string.",
+            "status": "pending",
+            "testStrategy": "Unit tests for parameter string modifications.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 5,
+            "title": "Document and Review Integration",
+            "description": "Add documentation and perform code review for the integration checks.",
+            "dependencies": [
+              4
+            ],
+            "details": "Write inline comments, update README or relevant docs with how detections work. Conduct a self-review or prepare for peer review to ensure code quality and adherence to project standards.",
+            "status": "pending",
+            "testStrategy": null,
+            "parentId": "undefined"
+          }
+        ]
+      },
+      {
+        "id": "28",
+        "title": "Implement Backup Mechanism for VDF Files",
+        "description": "Create backups before modifying VDF files.",
+        "details": "Copy original to .bak before write.",
+        "testStrategy": "Integration tests verifying backup creation.",
+        "priority": "low",
+        "dependencies": [
+          "15"
+        ],
+        "status": "pending",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Develop Backup Creation Function",
+            "description": "Implement a Rust function to create a backup of a given VDF file by copying it to a .bak extension.",
+            "dependencies": [],
+            "details": "Create a utility function in Rust using std::fs::copy to duplicate the original file, appending '.bak' to the filename. Ensure the function handles file paths correctly and returns a Result type for error management. This function will be called before any write operations.",
+            "status": "pending",
+            "testStrategy": "Unit tests to verify file copying success and error cases like missing original file.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 2,
+            "title": "Integrate Backup into VDF Writing Logic",
+            "description": "Modify the existing VDF writing function to include a call to the backup creation function before performing the write.",
+            "dependencies": [
+              1
+            ],
+            "details": "Update the write_launch_options function from Task 15 to first invoke the backup function on the vdf_path. Ensure the backup is created atomically before any modifications are written to the original file. Handle the integration to prevent data loss.",
+            "status": "pending",
+            "testStrategy": "Integration tests using temporary files to confirm backup is created before write and content is preserved.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 3,
+            "title": "Handle Existing Backup Files",
+            "description": "Add logic to manage cases where a .bak file already exists, such as overwriting or renaming.",
+            "dependencies": [
+              1
+            ],
+            "details": "In the backup function, check if a .bak file exists; if so, rename it to something like .bak.old or overwrite based on configuration. This prevents loss of previous backups and ensures reliability. Use fs::rename or remove_file as needed.",
+            "status": "pending",
+            "testStrategy": "Unit tests simulating existing backup files and verifying handling behavior.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 4,
+            "title": "Implement Error Handling for Backup Operations",
+            "description": "Add comprehensive error handling for backup creation, including file permission issues and disk space errors.",
+            "dependencies": [
+              2
+            ],
+            "details": "Wrap backup operations in try-catch like structures using Result, propagate errors up to the caller, and log meaningful error messages. Ensure that if backup fails, the write operation is aborted to avoid corrupting the original without a backup.",
+            "status": "pending",
+            "testStrategy": "Unit tests injecting mock errors to ensure proper error propagation and logging.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 5,
+            "title": "Create Tests for Backup Mechanism",
+            "description": "Develop and implement tests to verify the entire backup mechanism in the context of VDF file modifications.",
+            "dependencies": [
+              2,
+              4
+            ],
+            "details": "Write integration tests that simulate the full workflow: backup creation, file modification, and verification that the backup matches the original pre-write state. Include tests for error scenarios and existing backup handling. Use temp dirs for isolation.",
+            "status": "pending",
+            "testStrategy": null,
+            "parentId": "undefined"
+          }
+        ]
+      },
+      {
+        "id": "29",
+        "title": "Add User Configuration Options",
+        "description": "Allow users to toggle features like MangoHUD via UI.",
+        "details": "Store in tauri-plugin-store, reflect in params.",
+        "testStrategy": "Tests for config persistence and application.",
+        "priority": "low",
+        "dependencies": [
+          "24"
+        ],
+        "status": "pending",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Integrate tauri-plugin-store",
+            "description": "Add and configure the tauri-plugin-store to the project for persistent storage.",
+            "dependencies": [],
+            "details": "Install the tauri-plugin-store via cargo, add it to the tauri.conf.json plugins section, and initialize it in the main Rust code to enable key-value storage for user configurations.",
+            "status": "pending",
+            "testStrategy": null,
+            "parentId": "undefined"
+          },
+          {
+            "id": 2,
+            "title": "Design Configuration UI",
+            "description": "Create user interface elements for toggling features like MangoHUD.",
+            "dependencies": [
+              1
+            ],
+            "details": "In the frontend (likely Svelte or similar), add toggle switches or checkboxes in a settings page, ensuring they are accessible and user-friendly, with labels and tooltips for each option.",
+            "status": "pending",
+            "testStrategy": "Manual UI testing for toggle functionality and visual consistency.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 3,
+            "title": "Implement Config Saving and Loading",
+            "description": "Handle saving and loading of user configurations using the store.",
+            "dependencies": [
+              2
+            ],
+            "details": "Write Rust functions to save toggle states to the store on change, and load them on app start to set initial UI states. Use async operations if necessary to avoid blocking the UI.",
+            "status": "pending",
+            "testStrategy": "Unit tests for save/load operations and persistence across app restarts.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 4,
+            "title": "Update Launch Parameters Logic",
+            "description": "Modify game launch parameters to reflect user configurations.",
+            "dependencies": [
+              3
+            ],
+            "details": "In the launch function, check the stored configuration for features like MangoHUD and append appropriate parameters (e.g., 'MANGOHUD=1') if enabled, integrating with existing optimization logic from Task 19.",
+            "status": "pending",
+            "testStrategy": "Integration tests verifying parameters are correctly appended based on config.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 5,
+            "title": "Test Configuration Application",
+            "description": "Ensure configurations persist and apply correctly during usage.",
+            "dependencies": [
+              4
+            ],
+            "details": "Develop comprehensive tests including end-to-end scenarios where toggles are changed, app is restarted, and launch parameters are inspected to confirm they reflect the saved settings.",
+            "status": "pending",
+            "testStrategy": "Automated tests for persistence and manual verification of feature toggling in launches.",
+            "parentId": "undefined"
+          }
+        ]
+      },
+      {
+        "id": "30",
+        "title": "Optimize Application Performance and Build",
+        "description": "Ensure app is efficient, compile for release.",
+        "details": "Profile Rust code, minimize Vue bundle size.",
+        "testStrategy": "Performance benchmarks before/after optimizations.",
+        "priority": "low",
+        "dependencies": [
+          "25"
+        ],
+        "status": "pending",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Profile Rust Backend Code",
+            "description": "Use profiling tools to identify performance bottlenecks in the Rust code.",
+            "dependencies": [],
+            "details": "Install and configure profiling tools such as cargo flamegraph or perf. Run the application in a controlled environment to generate profiling data, focusing on areas like data processing and database interactions mentioned in tasks 20 and 21.",
+            "status": "pending",
+            "testStrategy": "Verify that profiling reports are generated and highlight key bottlenecks.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 2,
+            "title": "Optimize Identified Rust Code Bottlenecks",
+            "description": "Apply optimizations to the Rust code based on profiling results.",
+            "dependencies": [
+              1
+            ],
+            "details": "Refactor inefficient code sections, optimize algorithms, and reduce unnecessary computations. Re-profile after changes to ensure improvements in performance metrics like execution time and CPU usage.",
+            "status": "pending",
+            "testStrategy": "Compare before-and-after profiling data to confirm at least 10% improvement in targeted areas.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 3,
+            "title": "Analyze and Minimize Vue Bundle Size",
+            "description": "Inspect and reduce the size of the Vue.js frontend bundle.",
+            "dependencies": [],
+            "details": "Utilize tools like webpack-bundle-analyzer to identify large dependencies. Remove unused code, enable tree-shaking, compress assets, and split chunks to minimize the overall bundle size for faster loading.",
+            "status": "pending",
+            "testStrategy": "Measure bundle size pre- and post-optimization, aiming for a reduction of at least 20%.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 4,
+            "title": "Configure Application for Release Build",
+            "description": "Set up the build configuration for production release.",
+            "dependencies": [
+              2,
+              3
+            ],
+            "details": "In the Tauri project, enable release mode flags, minify JavaScript and CSS, optimize Rust compilation with release profiles, and ensure all assets are bundled efficiently for distribution.",
+            "status": "pending",
+            "testStrategy": "Build the application in release mode and verify the output executable size and basic functionality.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 5,
+            "title": "Perform Final Performance Benchmarks",
+            "description": "Run benchmarks on the optimized release build to verify improvements.",
+            "dependencies": [
+              4
+            ],
+            "details": "Using the performance tracking logic from tasks 20 and 21, collect metrics like FPS and load times before and after optimizations. Compare results and ensure no regressions, integrating with the UI from task 25 if available.",
+            "status": "pending",
+            "testStrategy": "Execute benchmarks in a consistent environment and validate against predefined thresholds for success.",
+            "parentId": "undefined"
+          }
+        ]
+      }
+    ],
+    "metadata": {
+      "version": "1.0.0",
+      "lastModified": "2026-01-07T17:26:09.518Z",
+      "taskCount": 20,
+      "completedCount": 5,
+      "tags": [
+        "master"
+      ]
+    }
+  }
+}
