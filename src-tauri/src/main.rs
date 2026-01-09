@@ -2,5 +2,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    protonbuddy_lib::run()
+    if let Err(e) = protonbuddy_lib::run() {
+        eprintln!("Error running ProtonBuddy: {}", e);
+        std::process::exit(1);
+    }
 }

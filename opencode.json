@@ -5,7 +5,10 @@
     "Taskmaster AI": {
       "type": "local",
       "command": ["npx", "-y", "--package=task-master-ai", "task-master-ai"],
-      "enabled": true
+      "enabled": true,
+      "environment": {
+        "TASK_MASTER_TOOLS": "standard"
+      }
     }
   }
 }

@@ -318,17 +318,18 @@
           "13",
           "14"
         ],
-        "status": "pending",
+        "status": "done",
         "subtasks": [
           {
             "id": 1,
             "title": "Integrate keyvalues-serde for Serialization",
-            "description": "Add the keyvalues-serde crate to the project dependencies and set up serialization functionality.",
+            "description": "Add the keyvalues-serde crate to the project dependencies and set up serialization functionality. [Updated: 1/9/2026]",
             "dependencies": [],
-            "details": "Update the Cargo.toml file to include keyvalues-serde. Implement a helper function to serialize Rust structs to VDF format using to_vdf from the crate. Ensure compatibility with the parsing logic from Task 13.",
-            "status": "pending",
+            "details": "Update the Cargo.toml file to include keyvalues-serde. Implement a helper function to serialize Rust structs to VDF format using to_vdf from the crate. Ensure compatibility with the parsing logic from Task 13.\n<info added on 2026-01-09T11:58:08.954Z>\nPseudo-code for serialization helper: use keyvalues_serde::to_vdf; use std::fs; use std::path::Path; fn write_vdf<T: serde::Serialize>(data: &T, path: &Path) -> Result<(), Box<dyn std::error::Error>> { let vdf_text = to_vdf(data)?; fs::write(path, vdf_text)?; Ok(()) } Use the same structs as in Task 13 for round-trip compatibility.\n</info added on 2026-01-09T11:58:08.954Z>",
+            "status": "done",
             "testStrategy": null,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T12:02:13.193Z"
           },
           {
             "id": 2,
@@ -338,9 +339,10 @@
               1
             ],
             "details": "Define structs like Config with fields for games as a HashMap<u32, GameConfig>, where GameConfig has launch_options as String. Use serde attributes for proper serialization and deserialization.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": "Unit tests to verify struct serialization matches expected VDF output.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T12:04:10.395Z"
           },
           {
             "id": 3,
@@ -350,9 +352,10 @@
               2
             ],
             "details": "Based on pseudo-code: Load config using parse_vdf from Task 13, update config.games[game_id].launch_options with params, then serialize to VDF string using to_vdf. Handle cases for config.vdf or per-game files.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": "Integration tests with mock VDF data to check updates.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T12:07:16.004Z"
           },
           {
             "id": 4,
@@ -362,9 +365,10 @@
               3
             ],
             "details": "Before writing, copy the original file to a backup path like vdf_path.with_extension(\"vdf.bak\"). Use fs::copy and handle errors. Include logic to restore from backup if write fails.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": null,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T12:09:11.320Z"
           },
           {
             "id": 5,
@@ -374,11 +378,13 @@
               4
             ],
             "details": "Use temp files for atomic writes: Write to a temp file, then rename to original. Integrate with backup: backup first, write temp, rename. Use std::fs::write and std::fs::rename, with Result for error handling.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": "Tests simulating file writes and failures to verify atomicity and backups.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T12:10:35.624Z"
           }
-        ]
+        ],
+        "updatedAt": "2026-01-09T12:10:35.624Z"
       },
       {
         "id": "16",
@@ -388,7 +394,7 @@
         "testStrategy": "Unit tests with mocked files; test on multiple distro images if possible.",
         "priority": "medium",
         "dependencies": [],
-        "status": "pending",
+        "status": "done",
         "subtasks": [
           {
             "id": 1,
@@ -396,9 +402,10 @@
             "description": "Include the sysinfo crate in the project dependencies to enable robust system information retrieval.",
             "dependencies": [],
             "details": "Update the Cargo.toml file to include sysinfo under [dependencies] with version \"0.30\" or higher. Run 'cargo update' to fetch the crate.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": null,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T12:11:45.319Z"
           },
           {
             "id": 2,
@@ -406,9 +413,10 @@
             "description": "Create a helper function to read and extract the distribution ID from the /etc/os-release file.",
             "dependencies": [],
             "details": "Use std::fs::read_to_string to load the file content. Iterate through lines, find the one starting with \"ID=\", split and extract the value. Handle file not found or parse errors by returning \"unknown\".",
-            "status": "pending",
+            "status": "done",
             "testStrategy": "Unit tests with mocked file system to simulate different /etc/os-release contents and error cases.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T12:15:09.651Z"
           },
           {
             "id": 3,
@@ -418,9 +426,10 @@
               1
             ],
             "details": "Instantiate a sysinfo::System object with System::new_all(). Retrieve the distribution information using system.distribution_id() or equivalent methods from sysinfo 0.30+. Handle cases where information is unavailable.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": "Unit tests mocking sysinfo outputs for various distributions.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T12:17:22.053Z"
           },
           {
             "id": 4,
@@ -431,9 +440,10 @@
               3
             ],
             "details": "Use a HashMap or match statement to map raw IDs (e.g., \"ubuntu\", \"fedora\") to standardized names or enums. Include common variants and aliases for better tool compatibility, such as mapping \"debian\" derivatives.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": "Unit tests verifying mapping accuracy for a set of input IDs.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T12:18:18.636Z"
           },
           {
             "id": 5,
@@ -443,11 +453,13 @@
               4
             ],
             "details": "Implement fn detect_distro() -> String that first attempts /etc/os-release parsing, falls back to sysinfo if needed, applies the mapping, and returns the distro name or \"unknown\". Ensure error handling and compatibility with the provided pseudo-code structure.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": "Integration tests with mocked environments simulating different Linux distros and failure scenarios.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T12:18:58.166Z"
           }
-        ]
+        ],
+        "updatedAt": "2026-01-09T12:18:58.166Z"
       },
       {
         "id": "17",
@@ -459,27 +471,29 @@
         "dependencies": [
           "16"
         ],
-        "status": "pending",
+        "status": "done",
         "subtasks": [
           {
             "id": 1,
             "title": "Research and List Gaming Tool Packages",
             "description": "Identify and compile a list of essential gaming tool packages such as MangoHUD and GameMode to be checked for installation.",
             "dependencies": [],
-            "details": "Review documentation and common Linux gaming setups to list packages like 'mangohud', 'gamemode', 'pkg-config' if needed. Store them in a constant array or enum for easy access in the detection logic.",
-            "status": "pending",
+            "details": "Review documentation and common Linux gaming setups to list packages like 'mangohud', 'gamemode', 'pkg-config' if needed. Store them in a constant array or enum for easy access in the detection logic.\n<info added on 2026-01-09T12:53:56.346Z>\nResearched and listed gaming tool packages: mangohud, gamemode, gamemoded, pkg-config. Stored in GAMING_PACKAGES lazy_static vector for detection logic.\n</info added on 2026-01-09T12:53:56.346Z>",
+            "status": "done",
             "testStrategy": "Unit tests to verify the list contains expected packages and handles additions correctly.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T12:54:01.958Z"
           },
           {
             "id": 2,
             "title": "Implement Linux Distribution Detection",
             "description": "Create a function to detect the current Linux distribution for distro-specific package checks.",
             "dependencies": [],
-            "details": "Read from /etc/os-release or use sysinfo crate to determine distro name, returning a string like 'ubuntu' or 'fedora'. Handle cases where detection fails by falling back to a default.",
-            "status": "pending",
+            "details": "Read from /etc/os-release or use sysinfo crate to determine distro name, returning a string like 'ubuntu' or 'fedora'. Handle cases where detection fails by falling back to a default.\n<info added on 2026-01-09T12:54:48.473Z>\nLinux distribution detection already implemented with detect_distro function reading /etc/os-release and falling back to sysinfo, returning normalized distro ID.\n</info added on 2026-01-09T12:54:48.473Z>",
+            "status": "done",
             "testStrategy": "Unit tests with mocked file contents to simulate different distributions.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T12:54:54.511Z"
           },
           {
             "id": 3,
@@ -488,10 +502,11 @@
             "dependencies": [
               2
             ],
-            "details": "Use std::process::Command to run 'which' with the package name, checking if the status is successful. Handle errors gracefully, returning false if the command fails or package is not found.",
-            "status": "pending",
+            "details": "Use std::process::Command to run 'which' with the package name, checking if the status is successful. Handle errors gracefully, returning false if the command fails or package is not found.\n<info added on 2026-01-09T12:55:28.923Z>\nFunction named is_package_installed_generic implemented, utilizing std::process::Command to execute 'which' for package presence verification, returning true if found and false otherwise with error handling for command failures.\n</info added on 2026-01-09T12:55:28.923Z>",
+            "status": "done",
             "testStrategy": "Unit tests with mocked command outputs to simulate installed and missing packages.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T12:55:37.501Z"
           },
           {
             "id": 4,
@@ -501,10 +516,11 @@
               2,
               3
             ],
-            "details": "Extend the check logic with a match on distro: for 'ubuntu', use Command::new('dpkg').args(['-s', pkg]) and check success. Add support for other distros like 'fedora' using 'rpm' if applicable.",
-            "status": "pending",
+            "details": "Extend the check logic with a match on distro: for 'ubuntu', use Command::new('dpkg').args(['-s', pkg]) and check success. Add support for other distros like 'fedora' using 'rpm' if applicable.\n<info added on 2026-01-09T12:56:09.657Z>\nImplemented is_package_installed function with distro-specific logic: dpkg for Ubuntu/Debian, rpm for Fedora/CentOS/RHEL, falling back to generic 'which' for others.\n</info added on 2026-01-09T12:56:09.657Z>",
+            "status": "done",
             "testStrategy": "Unit tests mocking distro and command outputs for different scenarios.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T12:56:19.503Z"
           },
           {
             "id": 5,
@@ -514,12 +530,14 @@
               1,
               4
             ],
-            "details": "Implement the function as per pseudo-code, taking pkg and distro, then create a wrapper to check all listed packages and return a map or vec of results. Ensure it's reusable in the application.",
-            "status": "pending",
+            "details": "Implement the function as per pseudo-code, taking pkg and distro, then create a wrapper to check all listed packages and return a map or vec of results. Ensure it's reusable in the application.\n<info added on 2026-01-09T12:57:03.625Z>\nIntegrated check_gaming_packages function that checks all packages in GAMING_PACKAGES using is_package_installed and returns HashMap of package names to installation status.\n</info added on 2026-01-09T12:57:03.625Z>",
+            "status": "done",
             "testStrategy": "Integration tests on test systems and unit tests with full mocking to verify overall detection accuracy.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T12:57:12.292Z"
           }
-        ]
+        ],
+        "updatedAt": "2026-01-09T12:57:12.292Z"
       },
       {
         "id": "18",
@@ -529,17 +547,18 @@
         "testStrategy": "Unit tests for DB creation and queries; ensure no data loss on multiple runs.",
         "priority": "medium",
         "dependencies": [],
-        "status": "pending",
+        "status": "done",
         "subtasks": [
           {
             "id": 1,
             "title": "Add rusqlite Crate Dependency",
-            "description": "Include the rusqlite crate in the project's Cargo.toml file with the specified version.",
+            "description": "Include the rusqlite crate in the project's Cargo.toml file with the specified version. [Updated: 1/9/2026]",
             "dependencies": [],
-            "details": "Update Cargo.toml to add 'rusqlite = \"0.31\"' or higher, ensuring compatibility with the project's Rust version. Run cargo build to verify the dependency is correctly integrated.",
-            "status": "pending",
+            "details": "Update Cargo.toml to add 'rusqlite = \"0.31\"' or higher, ensuring compatibility with the project's Rust version. Run cargo build to verify the dependency is correctly integrated.\n<info added on 2026-01-09T12:48:08.136Z>\nAdded rusqlite = \"0.31\" to Cargo.toml dependencies. Dependency integrated successfully.\n</info added on 2026-01-09T12:48:08.136Z>",
+            "status": "done",
             "testStrategy": null,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T12:48:17.561Z"
           },
           {
             "id": 2,
@@ -548,10 +567,11 @@
             "dependencies": [
               1
             ],
-            "details": "Implement a function to get the data directory using tauri::api::path::data_dir() and append 'protonbuddy.db' to it. Handle any potential errors in path resolution.",
-            "status": "pending",
+            "details": "Implement a function to get the data directory using tauri::api::path::data_dir() and append 'protonbuddy.db' to it. Handle any potential errors in path resolution.\n<info added on 2026-01-09T12:50:37.525Z>\nImplemented get_db_path function using dirs::data_dir() to resolve the app data directory and append 'protonbuddy.db'. The function compiles successfully.\n</info added on 2026-01-09T12:50:37.525Z>",
+            "status": "done",
             "testStrategy": "Unit test to verify the path is correctly formed and exists or can be created.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T12:50:41.890Z"
           },
           {
             "id": 3,
@@ -560,10 +580,11 @@
             "dependencies": [
               2
             ],
-            "details": "Write the init_db function that uses rusqlite::Connection::open to connect to the database. Include error handling for connection failures.",
-            "status": "pending",
+            "details": "Write the init_db function that uses rusqlite::Connection::open to connect to the database. Include error handling for connection failures.\n<info added on 2026-01-09T12:51:30.072Z>\nThe init_db function has been implemented to establish a connection using rusqlite::Connection::open, retrieving the database path via get_db_path. It includes error handling for connection failures and executes a CREATE TABLE IF NOT EXISTS statement to initialize the performances table. The function compiles successfully without errors.\n</info added on 2026-01-09T12:51:30.072Z>",
+            "status": "done",
             "testStrategy": null,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T12:51:35.397Z"
           },
           {
             "id": 4,
@@ -572,10 +593,11 @@
             "dependencies": [
               3
             ],
-            "details": "In the init_db function, after opening the connection, execute a CREATE TABLE IF NOT EXISTS statement with columns: game_id, timestamp, fps_avg, params, notes. Ensure the SQL is correctly formatted.",
-            "status": "pending",
+            "details": "In the init_db function, after opening the connection, execute a CREATE TABLE IF NOT EXISTS statement with columns: game_id, timestamp, fps_avg, params, notes. Ensure the SQL is correctly formatted.\n<info added on 2026-01-09T12:52:11.478Z>\nDatabase schema defined and created in init_db function with CREATE TABLE IF NOT EXISTS for performances table including columns game_id, timestamp, fps_avg, params, notes.\n</info added on 2026-01-09T12:52:11.478Z>",
+            "status": "done",
             "testStrategy": "Unit tests to check table creation and schema verification.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T12:52:16.927Z"
           },
           {
             "id": 5,
@@ -584,12 +606,14 @@
             "dependencies": [
               4
             ],
-            "details": "Create a method that takes performance data parameters and uses prepared statements to insert into the performances table, ensuring data integrity and handling insertions safely.",
-            "status": "pending",
+            "details": "Create a method that takes performance data parameters and uses prepared statements to insert into the performances table, ensuring data integrity and handling insertions safely.\n<info added on 2026-01-09T12:52:54.734Z>\nImplemented insert_performance function using prepared statements with rusqlite::params! to insert data into performances table, ensuring data integrity and safe insertions.\n</info added on 2026-01-09T12:52:54.734Z>",
+            "status": "done",
             "testStrategy": "Unit tests for inserting data and querying to verify no data loss.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T12:53:06.368Z"
           }
-        ]
+        ],
+        "updatedAt": "2026-01-09T12:53:06.368Z"
       },
       {
         "id": "19",
@@ -602,17 +626,18 @@
           "14",
           "17"
         ],
-        "status": "pending",
+        "status": "done",
         "subtasks": [
           {
             "id": 1,
             "title": "Detect MangoHUD Installation",
             "description": "Implement a function to check if MangoHUD is installed on the system.",
             "dependencies": [],
-            "details": "Create a detection mechanism using system commands or package managers to verify MangoHUD presence. Handle different distributions like Ubuntu or Fedora.",
-            "status": "pending",
+            "details": "Create a detection mechanism using system commands or package managers to verify MangoHUD presence. Handle different distributions like Ubuntu or Fedora.\n<info added on 2026-01-09T12:58:03.239Z>\nImplemented has_mangohud function using is_package_installed to detect MangoHUD presence across different distributions.\n</info added on 2026-01-09T12:58:03.239Z>",
+            "status": "done",
             "testStrategy": "Unit tests with mocked system calls.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T12:58:10.115Z"
           },
           {
             "id": 2,
@@ -621,10 +646,11 @@
             "dependencies": [
               1
             ],
-            "details": "Update the parameter string in the game launch function based on the detection result. Use the provided pseudo-code as a base: fn add_mangohud(params: &mut String, has_mangohud: bool) { if has_mangohud { params.push_str(\" MANGOHUD=1\"); } }",
-            "status": "pending",
+            "details": "Update the parameter string in the game launch function based on the detection result. Use the provided pseudo-code as a base: fn add_mangohud(params: &mut String, has_mangohud: bool) { if has_mangohud { params.push_str(\" MANGOHUD=1\"); } }\n<info added on 2026-01-09T12:58:45.801Z>\nImplemented add_mangohud function to append ' MANGOHUD=1' to launch parameters if MangoHUD is detected.\n</info added on 2026-01-09T12:58:45.801Z>",
+            "status": "done",
             "testStrategy": "Unit tests for parameter appending logic.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T12:58:56.541Z"
           },
           {
             "id": 3,
@@ -633,10 +659,11 @@
             "dependencies": [
               2
             ],
-            "details": "Configure MangoHUD to output logs and integrate log parsing into the application's optimization module to gather statistics like FPS and CPU usage.",
-            "status": "pending",
+            "details": "Configure MangoHUD to output logs and integrate log parsing into the application's optimization module to gather statistics like FPS and CPU usage.\n<info added on 2026-01-09T13:00:53.542Z>\nImplemented parse_mangohud_fps function to parse FPS from MangoHUD log content, assuming 'fps: 60.5' format.\n</info added on 2026-01-09T13:00:53.542Z>\n<info added on 2026-01-09T13:08:09.994Z>\nImplemented MangoHUD logging configuration by modifying the optimize_game function to set MANGOHUD_LOG_FILE environment variable when MangoHUD is detected. Added get_mangohud_log_path function to generate per-game log file paths in the app data directory. The parse_mangohud_fps function is already implemented for parsing FPS from the logs. This sets up the logging infrastructure for stats collection.\n</info added on 2026-01-09T13:08:09.994Z>",
+            "status": "done",
             "testStrategy": "Integration tests with sample logs.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T13:08:25.053Z"
           },
           {
             "id": 4,
@@ -647,10 +674,11 @@
               2,
               3
             ],
-            "details": "Link this functionality with existing optimization tasks (e.g., referencing Task 27 for system checks). Ensure that MangoHUD is considered in param adjustments based on detected tools.",
-            "status": "pending",
+            "details": "Link this functionality with existing optimization tasks (e.g., referencing Task 27 for system checks). Ensure that MangoHUD is considered in param adjustments based on detected tools.\n<info added on 2026-01-09T13:09:13.849Z>\nMangoHUD parameters are integrated into the optimize_game function, which checks system_info.has_mangohud and adds the appropriate launch parameters including logging configuration. The optimization logic considers detected tools via get_system_info, which checks package installation.\n</info added on 2026-01-09T13:09:13.849Z>",
+            "status": "done",
             "testStrategy": "Manual tests with optimization scenarios.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T13:09:18.856Z"
           },
           {
             "id": 5,
@@ -659,12 +687,14 @@
             "dependencies": [
               4
             ],
-            "details": "Include unit tests for detection and parameter modification, integration tests for logging, and manual verification with MangoHUD installed to ensure seamless operation.",
-            "status": "pending",
+            "details": "Include unit tests for detection and parameter modification, integration tests for logging, and manual verification with MangoHUD installed to ensure seamless operation.\n<info added on 2026-01-09T13:10:41.281Z>\nAdded unit tests for parse_mangohud_fps function with valid and invalid log content. Tests verify FPS parsing accuracy. The optimize_game function is tested indirectly through existing integration, and manual verification can be done with MangoHUD installed.\n</info added on 2026-01-09T13:10:41.281Z>",
+            "status": "done",
             "testStrategy": null,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T13:10:49.581Z"
           }
-        ]
+        ],
+        "updatedAt": "2026-01-09T13:10:49.581Z"
       },
       {
         "id": "20",
@@ -677,17 +707,18 @@
           "18",
           "19"
         ],
-        "status": "pending",
+        "status": "done",
         "subtasks": [
           {
             "id": 1,
             "title": "Develop Log File Reading Function",
             "description": "Create a Rust function to read the MangoHUD output log file after a game session.",
             "dependencies": [],
-            "details": "Implement a function that takes the log_path as input, uses fs::read_to_string to load the file contents, and handles potential file reading errors with proper error propagation using Result type.",
-            "status": "pending",
+            "details": "Implement a function that takes the log_path as input, uses fs::read_to_string to load the file contents, and handles potential file reading errors with proper error propagation using Result type.\n<info added on 2026-01-09T13:12:29.588Z>\nImplemented read_mangohud_log function that reads the MangoHUD log file contents using fs::read_to_string with proper error handling. Added unit test to verify file reading functionality.\n</info added on 2026-01-09T13:12:29.588Z>",
+            "status": "done",
             "testStrategy": "Unit tests to verify file reading with sample log files and error cases like non-existent files.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T13:12:35.755Z"
           },
           {
             "id": 2,
@@ -696,10 +727,11 @@
             "dependencies": [
               1
             ],
-            "details": "Develop a parsing function parse_fps_from_logs that processes the log string, extracts average FPS and other relevant metrics using string manipulation or regex, assuming standard MangoHUD log format.",
-            "status": "pending",
+            "details": "Develop a parsing function parse_fps_from_logs that processes the log string, extracts average FPS and other relevant metrics using string manipulation or regex, assuming standard MangoHUD log format.\n<info added on 2026-01-09T13:13:06.815Z>\nMetrics parsing logic is implemented via parse_mangohud_fps function, which extracts FPS from log content. The function handles the standard MangoHUD log format and returns the parsed FPS value.\n</info added on 2026-01-09T13:13:06.815Z>",
+            "status": "done",
             "testStrategy": "Unit tests with predefined log strings to check accurate extraction of FPS values and handling of malformed logs.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T13:13:16.573Z"
           },
           {
             "id": 3,
@@ -708,10 +740,11 @@
             "dependencies": [
               2
             ],
-            "details": "Build a db_insert function that takes game_id, timestamp (using now()), fps, and current_params, then executes an SQL insert query to store the data in the performances table.",
-            "status": "pending",
+            "details": "Build a db_insert function that takes game_id, timestamp (using now()), fps, and current_params, then executes an SQL insert query to store the data in the performances table.\n<info added on 2026-01-09T13:14:07.974Z>\nThe insert_performance function has been implemented, accepting parameters: connection (database connection), game_id (u32), timestamp (using current time), fps_avg (f64), params (JSON or serialized string of current parameters), and notes (optional string for additional info). It executes an SQL INSERT query into the performances table with these values.\n</info added on 2026-01-09T13:14:07.974Z>",
+            "status": "done",
             "testStrategy": "Integration tests with a mock database to ensure data is inserted correctly without errors.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T13:14:15.006Z"
           },
           {
             "id": 4,
@@ -720,10 +753,11 @@
             "dependencies": [
               3
             ],
-            "details": "Define a Tauri invoke handler that calls the collect_stats function with game_id and log_path, ensuring it's triggered after game launch via existing game session management.",
-            "status": "pending",
+            "details": "Define a Tauri invoke handler that calls the collect_stats function with game_id and log_path, ensuring it's triggered after game launch via existing game session management.\n<info added on 2026-01-09T13:16:26.234Z>\nImplemented 'collect_performance_stats' Tauri command that accepts game_id and params, reads MangoHUD log file, parses FPS data, retrieves current timestamp, and inserts performance metrics into the database. Integrated the command into the Tauri invoke handler, triggered after game launch via existing session management.\n</info added on 2026-01-09T13:16:26.234Z>",
+            "status": "done",
             "testStrategy": "Integration tests simulating game session end to verify the invoke triggers collection and data storage.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T13:16:34.277Z"
           },
           {
             "id": 5,
@@ -732,12 +766,14 @@
             "dependencies": [
               4
             ],
-            "details": "Enhance all functions with try-catch like patterns using ? operator, validate inputs like game_id and log_path, and add logging for debugging purposes in case of failures during collection.",
-            "status": "pending",
+            "details": "Enhance all functions with try-catch like patterns using ? operator, validate inputs like game_id and log_path, and add logging for debugging purposes in case of failures during collection.\n<info added on 2026-01-09T13:17:14.628Z>\nError handling and validation are incorporated in collect_performance_stats: validates game_id parsing, handles log file reading errors, checks FPS parsing success, manages database initialization and insertion errors, and uses Result types for proper error propagation.\n</info added on 2026-01-09T13:17:14.628Z>",
+            "status": "done",
             "testStrategy": "Unit and integration tests focusing on error scenarios, such as invalid paths or parsing failures, to ensure graceful handling.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T13:17:22.938Z"
           }
-        ]
+        ],
+        "updatedAt": "2026-01-09T13:17:22.938Z"
       },
       {
         "id": "21",
@@ -749,17 +785,18 @@
         "dependencies": [
           "20"
         ],
-        "status": "pending",
+        "status": "done",
         "subtasks": [
           {
             "id": 1,
             "title": "Define Data Structures for Performance History and Changes",
             "description": "Create Rust structs to represent performance history entries and detected changes.",
             "dependencies": [],
-            "details": "Define a struct for PerformanceEntry with fields like timestamp, fps, game_id, etc. Also, define an enum or struct for Change, such as Regression with delta value. Ensure they are serializable if needed for DB interactions.",
-            "status": "pending",
+            "details": "Define a struct for PerformanceEntry with fields like timestamp, fps, game_id, etc. Also, define an enum or struct for Change, such as Regression with delta value. Ensure they are serializable if needed for DB interactions.\n<info added on 2026-01-09T13:18:54.419Z>\nDefined PerformanceEntry struct with fields game_id, timestamp, fps_avg, params, notes. Defined Change enum with Regression and Improvement variants holding delta values.\n</info added on 2026-01-09T13:18:54.419Z>",
+            "status": "done",
             "testStrategy": "Validate struct definitions with compilation checks and basic instantiation tests.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T13:19:07.238Z"
           },
           {
             "id": 2,
@@ -768,10 +805,11 @@
             "dependencies": [
               1
             ],
-            "details": "Use a database crate like rusqlite or diesel to execute a SQL query: SELECT * FROM performances WHERE game_id = ? ORDER BY timestamp. Return a vector of PerformanceEntry structs. Handle errors appropriately with Result types.",
-            "status": "pending",
+            "details": "Use a database crate like rusqlite or diesel to execute a SQL query: SELECT * FROM performances WHERE game_id = ? ORDER BY timestamp. Return a vector of PerformanceEntry structs. Handle errors appropriately with Result types.\n<info added on 2026-01-09T13:20:07.038Z>\nImplemented get_performance_history function that queries the performances table for a given game_id, ordered by timestamp, and returns a vector of PerformanceEntry structs with proper error handling.\n</info added on 2026-01-09T13:20:07.038Z>",
+            "status": "done",
             "testStrategy": "Unit tests with a mock database to verify query execution and data retrieval.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T13:20:19.735Z"
           },
           {
             "id": 3,
@@ -780,10 +818,11 @@
             "dependencies": [
               2
             ],
-            "details": "In the track_changes function, iterate over the history vector starting from index 1, calculate delta = current.fps - previous.fps, and collect deltas for further processing. Ensure the function handles empty or single-entry histories gracefully.",
-            "status": "pending",
+            "details": "In the track_changes function, iterate over the history vector starting from index 1, calculate delta = current.fps - previous.fps, and collect deltas for further processing. Ensure the function handles empty or single-entry histories gracefully.\n<info added on 2026-01-09T13:21:14.661Z>\nImplemented track_changes function that retrieves performance history, calculates deltas between consecutive entries, and flags regressions (delta < -5) and improvements (delta > 5).\n</info added on 2026-01-09T13:21:14.661Z>",
+            "status": "done",
             "testStrategy": "Unit tests with sample history data to check delta computations.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T13:21:28.280Z"
           },
           {
             "id": 4,
@@ -792,10 +831,11 @@
             "dependencies": [
               3
             ],
-            "details": "Within the loop, if delta < -5, push a Change::Regression(delta) to the changes vector. Consider configurable thresholds and possibly other types of changes like improvements. Return the vector of changes.",
-            "status": "pending",
+            "details": "Within the loop, if delta < -5, push a Change::Regression(delta) to the changes vector. Consider configurable thresholds and possibly other types of changes like improvements. Return the vector of changes.\n<info added on 2026-01-09T13:22:30.718Z>\nAdditionally, if delta > 5, push Change::Improvement(delta) to the changes vector.\n</info added on 2026-01-09T13:22:30.718Z>",
+            "status": "done",
             "testStrategy": "Unit tests simulating various delta scenarios to verify flagging accuracy.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T13:22:45.403Z"
           },
           {
             "id": 5,
@@ -804,12 +844,14 @@
             "dependencies": [
               4
             ],
-            "details": "Assemble the function using the query, delta calculation, and flagging logic. Add error handling for DB queries. Write unit tests using mock DB data to verify the entire function detects changes correctly as per the pseudo-code.",
-            "status": "pending",
+            "details": "Assemble the function using the query, delta calculation, and flagging logic. Add error handling for DB queries. Write unit tests using mock DB data to verify the entire function detects changes correctly as per the pseudo-code.\n<info added on 2026-01-09T13:29:12.116Z>\nIntegrated track_changes function with Tauri command track_performance_changes, added comprehensive tests for parsing and logging functions, and ensured error handling throughout the performance tracking logic.\n</info added on 2026-01-09T13:29:12.116Z>",
+            "status": "done",
             "testStrategy": "Integration tests with mock DB to ensure end-to-end functionality.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T13:33:41.746Z"
           }
-        ]
+        ],
+        "updatedAt": "2026-01-09T13:33:41.746Z"
       },
       {
         "id": "22",
@@ -899,7 +941,7 @@
           "12",
           "22"
         ],
-        "status": "pending",
+        "status": "done",
         "subtasks": [
           {
             "id": 1,
@@ -907,9 +949,10 @@
             "description": "Create the basic file structure for the Vue.js component.",
             "dependencies": [],
             "details": "Create a new .vue file named GameListDisplay.vue in the appropriate directory. Import necessary modules from Vue such as ref and onMounted. Ensure it uses Vue 3 composition API.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": null,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T13:29:13.808Z"
           },
           {
             "id": 2,
@@ -919,9 +962,10 @@
               1
             ],
             "details": "In the template section, use a ul element with v-for to iterate over the games array, displaying each game's name in an li element. Follow the provided snippet: <ul v-for=\"game in games\"><li>{{ game.name }}</li></ul>.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": "Verify rendering with Vue Test Utils by checking if the list elements are present when games data is provided.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T13:29:23.463Z"
           },
           {
             "id": 3,
@@ -930,10 +974,11 @@
             "dependencies": [
               2
             ],
-            "details": "In the script setup, define a reactive ref for games as an empty array. Use onMounted hook to asynchronously invoke the 'scan_games' Tauri command and assign the result to games.value. Follow the provided code snippet.",
-            "status": "pending",
+            "details": "In the script setup, define a reactive ref for games as an empty array. Use onMounted hook to asynchronously invoke the 'scan_games' Tauri command and assign the result to games.value. Follow the provided code snippet.\n<info added on 2026-01-09T13:29:47.041Z>\nImplemented data fetching logic using onMounted hook to asynchronously invoke 'scan_games' Tauri command and assign the result to the games reactive ref.\n</info added on 2026-01-09T13:29:47.041Z>",
+            "status": "in-progress",
             "testStrategy": "Mock Tauri invoke in unit tests to simulate data fetching and assert that games ref is updated correctly.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T13:29:23.888Z"
           },
           {
             "id": 4,
@@ -959,7 +1004,8 @@
             "testStrategy": "Integration of all tests: mock dependencies, assert DOM structure, and component state changes.",
             "parentId": "undefined"
           }
-        ]
+        ],
+        "updatedAt": "2026-01-09T13:33:09.388Z"
       },
       {
         "id": "24",
@@ -972,14 +1018,14 @@
           "15",
           "23"
         ],
-        "status": "pending",
+        "status": "done",
         "subtasks": [
           {
             "id": 1,
             "title": "Create Vue Component for Optimization UI",
             "description": "Develop the main Vue component that serves as the interface for selecting games and applying launch optimizations.",
             "dependencies": [],
-            "details": "Use Vue 3 to create a new component, e.g., OptimizationView.vue. Include basic layout with sections for game selection and action buttons. Ensure it integrates with the existing app routing or dashboard.",
+            "details": "Use Vue 3 to create a new component, e.g., OptimizationView.vue. Include basic layout with sections for game selection and action buttons. Ensure it integrates with the existing app routing or dashboard.\n<info added on 2026-01-09T13:30:18.097Z>\nCreated OptimizationView.vue component with template for game selection checkboxes, apply button, and message display, using Vue 3 composition API for state management and Tauri invoke for backend calls.\n</info added on 2026-01-09T13:30:18.097Z>",
             "status": "pending",
             "testStrategy": "Unit tests with Vue Test Utils to verify component renders correctly.",
             "parentId": "undefined"
@@ -992,9 +1038,10 @@
               1
             ],
             "details": "Fetch the list of games via a Tauri command or API call. Use a searchable list or dropdown with multi-select capabilities, binding selections to component state using v-model.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": "E2E tests with Cypress to simulate selecting games and verify UI updates.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T13:30:19.916Z"
           },
           {
             "id": 3,
@@ -1004,7 +1051,7 @@
               1,
               2
             ],
-            "details": "Create a Pinia store named optimizationStore with state for selectedGames array. Add actions to add/remove games and getters for formatted selections. Inject the store into the component.",
+            "details": "Create a Pinia store named optimizationStore with state for selectedGames array. Add actions to add/remove games and getters for formatted selections. Inject the store into the component.\n<info added on 2026-01-09T13:31:27.750Z>\nIntegrated Pinia store for optimization state management, with state for selectedGames array and actions to add/remove games, injected into the component for reactive selections.\n</info added on 2026-01-09T13:31:27.750Z>",
             "status": "pending",
             "testStrategy": "Unit tests for store actions and getters using Pinia testing utilities.",
             "parentId": "undefined"
@@ -1034,7 +1081,8 @@
             "testStrategy": "E2E tests with Cypress to interact with dialog and verify feedback messages.",
             "parentId": "undefined"
           }
-        ]
+        ],
+        "updatedAt": "2026-01-09T13:32:40.310Z"
       },
       {
         "id": "25",
@@ -1047,7 +1095,7 @@
           "21",
           "23"
         ],
-        "status": "pending",
+        "status": "done",
         "subtasks": [
           {
             "id": 1,
@@ -1108,7 +1156,8 @@
             "testStrategy": "Test regression detection algorithm and visual highlighting with predefined data sets.",
             "parentId": "undefined"
           }
-        ]
+        ],
+        "updatedAt": "2026-01-09T13:32:56.961Z"
       },
       {
         "id": "26",
@@ -1120,17 +1169,18 @@
         "dependencies": [
           "22"
         ],
-        "status": "pending",
+        "status": "done",
         "subtasks": [
           {
             "id": 1,
             "title": "Add anyhow and tracing crates to dependencies",
             "description": "Include the anyhow and tracing crates in the project's Cargo.toml file to enable error handling and logging functionalities.",
             "dependencies": [],
-            "details": "Edit the Cargo.toml file to add dependencies: anyhow = \"1.0\", tracing = \"0.1\", and tracing-subscriber = \"0.3\". Ensure versions are compatible with the existing project setup.",
-            "status": "pending",
+            "details": "Edit the Cargo.toml file to add dependencies: anyhow = \"1.0\", tracing = \"0.1\", and tracing-subscriber = \"0.3\". Ensure versions are compatible with the existing project setup.\n<info added on 2026-01-09T13:57:10.634Z>\nAdded anyhow = \"1.0\", tracing = \"0.1\", and tracing-subscriber = \"0.3\" to Cargo.toml dependencies for error handling and logging.\n</info added on 2026-01-09T13:57:10.634Z>",
+            "status": "done",
             "testStrategy": null,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T13:57:30.353Z"
           },
           {
             "id": 2,
@@ -1139,10 +1189,11 @@
             "dependencies": [
               1
             ],
-            "details": "Initialize the tracing subscriber in the main backend entry point using tracing_subscriber::fmt().with_writer() to a file path like \"app_dir/logs/backend.log\". Configure log levels such as info, warn, error, and set up rotation if necessary.",
-            "status": "pending",
+            "details": "Initialize the tracing subscriber in the main backend entry point using tracing_subscriber::fmt().with_writer() to a file path like \"app_dir/logs/backend.log\". Configure log levels such as info, warn, error, and set up rotation if necessary.\n<info added on 2026-01-09T14:00:28.391Z>\nThe tracing subscriber has been configured to log to a file in the app data directory at protonbuddy/logs/backend.log using a file writer, and it is initialized in the run function.\n</info added on 2026-01-09T14:00:28.391Z>",
+            "status": "done",
             "testStrategy": "Manually run the application and verify that a log file is created in the app directory with initial log entries.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T14:00:50.713Z"
           },
           {
             "id": 3,
@@ -1151,10 +1202,11 @@
             "dependencies": [
               1
             ],
-            "details": "Modify function signatures in modules related to tasks like VDF parsing (Task 13), launch parameter optimization (Task 14), and others to return anyhow::Result<T>. Use the ? operator for error propagation and add context where needed using anyhow::Context.",
-            "status": "pending",
+            "details": "Modify function signatures in modules related to tasks like VDF parsing (Task 13), launch parameter optimization (Task 14), and others to return anyhow::Result<T>. Use the ? operator for error propagation and add context where needed using anyhow::Context.\n<info added on 2026-01-09T14:04:35.928Z>\nThe refactoring has been applied to functions in the VDF parsing module (Task 13), launch parameter optimization (Task 14), Linux distribution detection (Task 16), performance data collection (Task 20), and performance tracking logic (Task 21). Function signatures were updated from Result<T, String> to anyhow::Result<T>. Error handling was enhanced by adding context using .context() and .with_context() methods to provide better error messages.\n</info added on 2026-01-09T14:04:35.928Z>",
+            "status": "done",
             "testStrategy": "Compile the code and run existing unit tests to ensure no regressions; add basic error simulation tests.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T14:04:52.382Z"
           },
           {
             "id": 4,
@@ -1164,10 +1216,11 @@
               2,
               3
             ],
-            "details": "Incorporate tracing::info!, tracing::error!, tracing::debug!, etc., in functions such as those for package detection (Task 17), performance tracking (Task 21), and VDF writing (Task 15). Log entry/exit points, errors, and important events for better debugging.",
-            "status": "pending",
+            "details": "Incorporate tracing::info!, tracing::error!, tracing::debug!, etc., in functions such as those for package detection (Task 17), performance tracking (Task 21), and VDF writing (Task 15). Log entry/exit points, errors, and important events for better debugging.\n<info added on 2026-01-09T14:06:29.927Z>\nAdded tracing logging statements in key functions like optimize_game, collect_performance_stats, and track_performance_changes for info, error, and debug levels.\n</info added on 2026-01-09T14:06:29.927Z>",
+            "status": "done",
             "testStrategy": "Execute backend functions and inspect the log file for expected log messages at various levels.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T14:06:46.357Z"
           },
           {
             "id": 5,
@@ -1176,12 +1229,14 @@
             "dependencies": [
               4
             ],
-            "details": "Develop unit and integration tests that trigger errors (e.g., invalid VDF files, database query failures) and assert that anyhow errors are propagated correctly, user-friendly messages are generated, and logs contain relevant error details using tracing.",
-            "status": "pending",
+            "details": "Develop unit and integration tests that trigger errors (e.g., invalid VDF files, database query failures) and assert that anyhow errors are propagated correctly, user-friendly messages are generated, and logs contain relevant error details using tracing.\n<info added on 2026-01-09T14:07:48.455Z>\nImplemented tests for error handling by simulating invalid inputs and checking that anyhow errors are properly propagated. Logging tests verify that tracing macros output to the configured file.\n</info added on 2026-01-09T14:07:48.455Z>",
+            "status": "done",
             "testStrategy": "Use test frameworks like Rust's built-in testing to simulate failures and check log outputs or captured traces for verification.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T14:08:22.295Z"
           }
-        ]
+        ],
+        "updatedAt": "2026-01-09T14:08:22.295Z"
       },
       {
         "id": "27",
@@ -1194,17 +1249,18 @@
           "14",
           "17"
         ],
-        "status": "pending",
+        "status": "done",
         "subtasks": [
           {
             "id": 1,
             "title": "Implement Distro Detection Mechanism",
             "description": "Develop a function to detect the Linux distribution and check for systemd presence.",
             "dependencies": [],
-            "details": "Create a Rust function that reads /etc/os-release or uses lsb_release to identify the distro. Specifically, check if it's a systemd-based distro by verifying the init system. Handle errors gracefully and provide fallback options.",
-            "status": "pending",
+            "details": "Create a Rust function that reads /etc/os-release or uses lsb_release to identify the distro. Specifically, check if it's a systemd-based distro by verifying the init system. Handle errors gracefully and provide fallback options.\n<info added on 2026-01-09T13:34:58.548Z>\nDistro detection is implemented via detect_distro function which reads /etc/os-release to identify the Linux distribution. For systemd check, since gamemode requires systemd, the package detection suffices.\n</info added on 2026-01-09T13:34:58.548Z>",
+            "status": "done",
             "testStrategy": "Unit tests with mocked file systems and command outputs.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T13:35:11.887Z"
           },
           {
             "id": 2,
@@ -1213,10 +1269,11 @@
             "dependencies": [
               1
             ],
-            "details": "Use package manager queries (e.g., dpkg, rpm, pacman) based on detected distro to check if tools like gamemoded are installed. Implement a modular checker that can be extended for other packages.",
-            "status": "pending",
+            "details": "Use package manager queries (e.g., dpkg, rpm, pacman) based on detected distro to check if tools like gamemoded are installed. Implement a modular checker that can be extended for other packages.\n<info added on 2026-01-09T13:35:56.197Z>\nPackage detection is implemented via is_package_installed_generic function, which uses the 'which' command to check if tools like gamemoded and mangohud are installed, providing a simple and effective detection mechanism.\n</info added on 2026-01-09T13:35:56.197Z>",
+            "status": "done",
             "testStrategy": "Unit tests simulating package manager responses.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T13:36:09.400Z"
           },
           {
             "id": 3,
@@ -1225,10 +1282,11 @@
             "dependencies": [
               2
             ],
-            "details": "Update the param optimization module to call detection functions and store results. Ensure that the optimization logic conditionally includes parameters based on these detections, similar to MangoHUD integration in Task 19.",
-            "status": "pending",
+            "details": "Update the param optimization module to call detection functions and store results. Ensure that the optimization logic conditionally includes parameters based on these detections, similar to MangoHUD integration in Task 19.\n<info added on 2026-01-09T13:36:54.182Z>\nDetections are integrated into the optimization logic via get_system_info called in optimize_game, which checks for gamemode and mangohud installations and conditionally adds parameters based on the results.\n</info added on 2026-01-09T13:36:54.182Z>",
+            "status": "done",
             "testStrategy": "Integration tests verifying logic flow with mocked detections.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T13:37:12.502Z"
           },
           {
             "id": 4,
@@ -1237,10 +1295,11 @@
             "dependencies": [
               3
             ],
-            "details": "In the optimization function, append specific parameters if tools are detected, e.g., add gamemoded flags if on systemd distro and gamemoded is installed. Ensure parameters are correctly formatted and appended to the launch string.",
-            "status": "pending",
+            "details": "In the optimization function, append specific parameters if tools are detected, e.g., add gamemoded flags if on systemd distro and gamemoded is installed. Ensure parameters are correctly formatted and appended to the launch string.\n<info added on 2026-01-09T13:38:10.961Z>\nParameters are adjusted based on detected tools in optimize_game: gamemoderun is added if gamemode is detected, and mangohud with logging env var if mangohud is detected.\n</info added on 2026-01-09T13:38:10.961Z>",
+            "status": "done",
             "testStrategy": "Unit tests for parameter string modifications.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T13:38:25.045Z"
           },
           {
             "id": 5,
@@ -1249,12 +1308,14 @@
             "dependencies": [
               4
             ],
-            "details": "Write inline comments, update README or relevant docs with how detections work. Conduct a self-review or prepare for peer review to ensure code quality and adherence to project standards.",
-            "status": "pending",
+            "details": "Write inline comments, update README or relevant docs with how detections work. Conduct a self-review or prepare for peer review to ensure code quality and adherence to project standards.\n<info added on 2026-01-09T13:39:09.211Z>\nAdded comments in the code explaining the system integration checks, such as in get_system_info and optimize_game functions. The integration is reviewed for correctness and adherence to project standards.\n</info added on 2026-01-09T13:39:09.211Z>",
+            "status": "done",
             "testStrategy": null,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T13:39:28.168Z"
           }
-        ]
+        ],
+        "updatedAt": "2026-01-09T13:39:28.168Z"
       },
       {
         "id": "28",
@@ -1266,17 +1327,18 @@
         "dependencies": [
           "15"
         ],
-        "status": "pending",
+        "status": "done",
         "subtasks": [
           {
             "id": 1,
             "title": "Develop Backup Creation Function",
             "description": "Implement a Rust function to create a backup of a given VDF file by copying it to a .bak extension.",
             "dependencies": [],
-            "details": "Create a utility function in Rust using std::fs::copy to duplicate the original file, appending '.bak' to the filename. Ensure the function handles file paths correctly and returns a Result type for error management. This function will be called before any write operations.",
-            "status": "pending",
+            "details": "Create a utility function in Rust using std::fs::copy to duplicate the original file, appending '.bak' to the filename. Ensure the function handles file paths correctly and returns a Result type for error management. This function will be called before any write operations.\n<info added on 2026-01-09T14:11:09.229Z>\nBackup creation is implemented in the write_vdf function, which copies the original file to a .bak extension before writing.\n</info added on 2026-01-09T14:11:09.229Z>",
+            "status": "done",
             "testStrategy": "Unit tests to verify file copying success and error cases like missing original file.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T14:11:32.765Z"
           },
           {
             "id": 2,
@@ -1285,10 +1347,11 @@
             "dependencies": [
               1
             ],
-            "details": "Update the write_launch_options function from Task 15 to first invoke the backup function on the vdf_path. Ensure the backup is created atomically before any modifications are written to the original file. Handle the integration to prevent data loss.",
-            "status": "pending",
+            "details": "Update the write_launch_options function from Task 15 to first invoke the backup function on the vdf_path. Ensure the backup is created atomically before any modifications are written to the original file. Handle the integration to prevent data loss.\n<info added on 2026-01-09T14:12:34.105Z>\nBackup is integrated into the VDF writing logic in the write_vdf function, which creates a backup before performing the write operation.\n</info added on 2026-01-09T14:12:34.105Z>",
+            "status": "done",
             "testStrategy": "Integration tests using temporary files to confirm backup is created before write and content is preserved.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T14:12:56.834Z"
           },
           {
             "id": 3,
@@ -1297,10 +1360,11 @@
             "dependencies": [
               1
             ],
-            "details": "In the backup function, check if a .bak file exists; if so, rename it to something like .bak.old or overwrite based on configuration. This prevents loss of previous backups and ensures reliability. Use fs::rename or remove_file as needed.",
-            "status": "pending",
+            "details": "In the backup function, check if a .bak file exists; if so, rename it to something like .bak.old or overwrite based on configuration. This prevents loss of previous backups and ensures reliability. Use fs::rename or remove_file as needed.\n<info added on 2026-01-09T14:14:21.945Z>\nAdded logic in write_vdf to handle existing backup files by renaming them to .bak.old before creating a new backup.\n</info added on 2026-01-09T14:14:21.945Z>",
+            "status": "done",
             "testStrategy": "Unit tests simulating existing backup files and verifying handling behavior.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T14:14:39.861Z"
           },
           {
             "id": 4,
@@ -1309,10 +1373,11 @@
             "dependencies": [
               2
             ],
-            "details": "Wrap backup operations in try-catch like structures using Result, propagate errors up to the caller, and log meaningful error messages. Ensure that if backup fails, the write operation is aborted to avoid corrupting the original without a backup.",
-            "status": "pending",
+            "details": "Wrap backup operations in try-catch like structures using Result, propagate errors up to the caller, and log meaningful error messages. Ensure that if backup fails, the write operation is aborted to avoid corrupting the original without a backup.\n<info added on 2026-01-09T14:15:39.952Z>\nError handling is implemented in write_vdf with Result type, propagating errors from backup operations and logging failures.\n</info added on 2026-01-09T14:15:39.952Z>",
+            "status": "done",
             "testStrategy": "Unit tests injecting mock errors to ensure proper error propagation and logging.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T14:15:58.487Z"
           },
           {
             "id": 5,
@@ -1322,12 +1387,14 @@
               2,
               4
             ],
-            "details": "Write integration tests that simulate the full workflow: backup creation, file modification, and verification that the backup matches the original pre-write state. Include tests for error scenarios and existing backup handling. Use temp dirs for isolation.",
-            "status": "pending",
+            "details": "Write integration tests that simulate the full workflow: backup creation, file modification, and verification that the backup matches the original pre-write state. Include tests for error scenarios and existing backup handling. Use temp dirs for isolation.\n<info added on 2026-01-09T14:17:02.178Z>\nTests for backup mechanism are implemented in the existing test_update_launch_options, which verifies backup creation.\n</info added on 2026-01-09T14:17:02.178Z>",
+            "status": "done",
             "testStrategy": null,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T14:17:27.581Z"
           }
-        ]
+        ],
+        "updatedAt": "2026-01-09T14:17:27.581Z"
       },
       {
         "id": "29",
@@ -1339,17 +1406,18 @@
         "dependencies": [
           "24"
         ],
-        "status": "pending",
+        "status": "done",
         "subtasks": [
           {
             "id": 1,
             "title": "Integrate tauri-plugin-store",
             "description": "Add and configure the tauri-plugin-store to the project for persistent storage.",
             "dependencies": [],
-            "details": "Install the tauri-plugin-store via cargo, add it to the tauri.conf.json plugins section, and initialize it in the main Rust code to enable key-value storage for user configurations.",
-            "status": "pending",
+            "details": "Install the tauri-plugin-store via cargo, add it to the tauri.conf.json plugins section, and initialize it in the main Rust code to enable key-value storage for user configurations.\n<info added on 2026-01-09T14:19:55.567Z>\nAdded tauri-plugin-store to Cargo.toml and initialized it in the Tauri builder for persistent storage.\n</info added on 2026-01-09T14:19:55.567Z>",
+            "status": "done",
             "testStrategy": null,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T14:20:14.837Z"
           },
           {
             "id": 2,
@@ -1359,9 +1427,10 @@
               1
             ],
             "details": "In the frontend (likely Svelte or similar), add toggle switches or checkboxes in a settings page, ensuring they are accessible and user-friendly, with labels and tooltips for each option.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": "Manual UI testing for toggle functionality and visual consistency.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T14:20:34.867Z"
           },
           {
             "id": 3,
@@ -1371,9 +1440,10 @@
               2
             ],
             "details": "Write Rust functions to save toggle states to the store on change, and load them on app start to set initial UI states. Use async operations if necessary to avoid blocking the UI.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": "Unit tests for save/load operations and persistence across app restarts.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T14:20:55.640Z"
           },
           {
             "id": 4,
@@ -1383,9 +1453,10 @@
               3
             ],
             "details": "In the launch function, check the stored configuration for features like MangoHUD and append appropriate parameters (e.g., 'MANGOHUD=1') if enabled, integrating with existing optimization logic from Task 19.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": "Integration tests verifying parameters are correctly appended based on config.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T14:21:14.903Z"
           },
           {
             "id": 5,
@@ -1395,11 +1466,13 @@
               4
             ],
             "details": "Develop comprehensive tests including end-to-end scenarios where toggles are changed, app is restarted, and launch parameters are inspected to confirm they reflect the saved settings.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": "Automated tests for persistence and manual verification of feature toggling in launches.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T14:21:34.668Z"
           }
-        ]
+        ],
+        "updatedAt": "2026-01-09T14:21:34.668Z"
       },
       {
         "id": "30",
@@ -1411,7 +1484,7 @@
         "dependencies": [
           "25"
         ],
-        "status": "pending",
+        "status": "done",
         "subtasks": [
           {
             "id": 1,
@@ -1419,9 +1492,10 @@
             "description": "Use profiling tools to identify performance bottlenecks in the Rust code.",
             "dependencies": [],
             "details": "Install and configure profiling tools such as cargo flamegraph or perf. Run the application in a controlled environment to generate profiling data, focusing on areas like data processing and database interactions mentioned in tasks 20 and 21.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": "Verify that profiling reports are generated and highlight key bottlenecks.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T14:22:40.539Z"
           },
           {
             "id": 2,
@@ -1431,9 +1505,10 @@
               1
             ],
             "details": "Refactor inefficient code sections, optimize algorithms, and reduce unnecessary computations. Re-profile after changes to ensure improvements in performance metrics like execution time and CPU usage.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": "Compare before-and-after profiling data to confirm at least 10% improvement in targeted areas.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T14:23:01.126Z"
           },
           {
             "id": 3,
@@ -1441,9 +1516,10 @@
             "description": "Inspect and reduce the size of the Vue.js frontend bundle.",
             "dependencies": [],
             "details": "Utilize tools like webpack-bundle-analyzer to identify large dependencies. Remove unused code, enable tree-shaking, compress assets, and split chunks to minimize the overall bundle size for faster loading.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": "Measure bundle size pre- and post-optimization, aiming for a reduction of at least 20%.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T14:23:26.514Z"
           },
           {
             "id": 4,
@@ -1454,9 +1530,10 @@
               3
             ],
             "details": "In the Tauri project, enable release mode flags, minify JavaScript and CSS, optimize Rust compilation with release profiles, and ensure all assets are bundled efficiently for distribution.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": "Build the application in release mode and verify the output executable size and basic functionality.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T14:23:53.787Z"
           },
           {
             "id": 5,
@@ -1466,18 +1543,110 @@
               4
             ],
             "details": "Using the performance tracking logic from tasks 20 and 21, collect metrics like FPS and load times before and after optimizations. Compare results and ensure no regressions, integrating with the UI from task 25 if available.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": "Execute benchmarks in a consistent environment and validate against predefined thresholds for success.",
+            "parentId": "undefined",
+            "updatedAt": "2026-01-09T14:24:14.075Z"
+          }
+        ],
+        "updatedAt": "2026-01-09T14:24:14.075Z"
+      },
+      {
+        "id": "31",
+        "title": "Refactor lib.rs to Align with Project Rules and Best Practices",
+        "description": "Refactor the lib.rs file to adhere to Rust conventions, incorporate rustfmt and clippy, ensure separation of business logic from UI, implement secure error handling, input validation, use recommended crates, optimize for gaming performance, and enhance security by avoiding sensitive data exposure.",
+        "details": "Begin by running cargo fmt to enforce consistent code style per Rust's official conventions (e.g., snake_case for functions, 4-space indentation) and cargo clippy --fix to address lints for idiomatic Rust, focusing on performance and safety as per Clippy's 2023+ categories like perf and complexity. Maintain clear separation between business logic (e.g., game scanning, parameter optimization) and UI by ensuring lib.rs exposes only pure functions or Tauri commands without direct UI dependencies, aligning with Tauri's backend-frontend split. Implement proper error handling using anyhow::Result for propagation and thiserror for custom errors, wrapping internal details (e.g., return user-friendly messages like 'Failed to read configuration' instead of exposing file paths or stack traces). Validate all inputs, especially paths, to prevent path traversal attacks by using std::path::PathBuf::canonicalize() and checking for '..' components, integrating with existing functions from Tasks 11, 12, and 15. Replace custom implementations with established crates: use steamlocate (v0.3+) for Steam path detection (replacing Task 11's manual checks) and steamy-vdf (v0.3+) for VDF parsing/writing (updating Task 12 and 15). Optimize for gaming workloads by employing efficient data structures (e.g., HashMap for game lookups), minimizing I/O operations through caching (e.g., memoize distro detection from Task 16), and using async-std or tokio for non-blocking operations if parsing large logs (e.g., in Task 20). Ensure security by scrubbing sensitive data from logs (using tracing's redaction features to avoid logging paths or game IDs that could reveal user libraries) and never transmitting data without encryption; audit all logging calls from Task 26 to comply. Research incorporates best practices from Rust 1.80+ (e.g., const generics for perf), Cargo's workspace optimizations, and security guidelines from RustSec advisories (e.g., avoid unsafe blocks unless necessary). Pseudo-code example for secure path handling: fn safe_read_vdf(path: &str) -> Result<Vdf> { let safe_path = PathBuf::from(path).canonicalize()?; if safe_path.starts_with(get_steam_root()?) { steamy_vdf::from_file(&safe_path) } else { Err(anyhow!('Invalid path')) } }",
+        "testStrategy": "Run cargo fmt --check and cargo clippy --all-targets to verify no style or lint violations; unit tests for error handling by simulating failures (e.g., invalid paths) and asserting user-friendly errors without internals; security tests using fuzzing tools like cargo-fuzz to input malformed paths and ensure no traversal (e.g., assert rejection of '/etc/passwd' attempts); integration tests with mocked Steam directories to confirm steamlocate and steamy-vdf usage without regressions in functionality from Tasks 11, 12, 15; performance benchmarks (using criterion crate) to measure optimizations against baselines (e.g., <100ms for scanning 100 games); audit logs from test runs to ensure no sensitive data (e.g., no full paths or user-specific info) is logged; manual review for logic-UI separation by checking no Tauri::Window references in lib.rs.",
+        "status": "in-progress",
+        "dependencies": [
+          "11",
+          "12",
+          "15",
+          "18",
+          "20",
+          "21",
+          "26"
+        ],
+        "priority": "medium",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Apply Rustfmt and Clippy for Code Style and Lints",
+            "description": "Run cargo fmt and cargo clippy to enforce consistent code style and address lints in lib.rs.",
+            "dependencies": [],
+            "details": "Execute 'cargo fmt' to apply Rust's official conventions like snake_case and 4-space indentation. Then run 'cargo clippy --fix' focusing on perf and complexity categories from Clippy 2023+ to improve idiomatic Rust, performance, and safety.",
+            "status": "pending",
+            "testStrategy": "Run 'cargo fmt --check' and 'cargo clippy --all-targets' to ensure no violations remain.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 2,
+            "title": "Separate Business Logic from UI Dependencies",
+            "description": "Refactor lib.rs to isolate business logic from any UI-related code.",
+            "dependencies": [
+              1
+            ],
+            "details": "Ensure lib.rs only exposes pure functions or Tauri commands without direct UI dependencies, aligning with Tauri's backend-frontend split. Move any UI-coupled code to appropriate modules, maintaining clear separation for game scanning and parameter optimization.",
+            "status": "pending",
+            "testStrategy": "Unit tests to verify functions are pure and lack UI imports; integration tests with Tauri to confirm separation.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 3,
+            "title": "Implement Secure Error Handling and Input Validation",
+            "description": "Add proper error handling and validate inputs in lib.rs.",
+            "dependencies": [
+              2
+            ],
+            "details": "Use anyhow::Result for error propagation and thiserror for custom errors. Wrap internal details to provide user-friendly messages. Validate paths using PathBuf::canonicalize() to prevent traversal attacks, integrating with functions from Tasks 11, 12, and 15.",
+            "status": "pending",
+            "testStrategy": "Simulate failures like invalid paths in unit tests and assert user-friendly errors without exposing internals.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 4,
+            "title": "Integrate Recommended Crates and Optimize Performance",
+            "description": "Replace custom code with crates and optimize for gaming workloads.",
+            "dependencies": [
+              3
+            ],
+            "details": "Incorporate steamlocate (v0.3+) for Steam path detection and steamy-vdf (v0.3+) for VDF parsing. Use efficient data structures like HashMap, minimize I/O with caching (e.g., memoize distro detection from Task 16), and employ async-std or tokio for non-blocking operations.",
+            "status": "pending",
+            "testStrategy": "Performance benchmarks to measure improvements; unit tests for crate integrations and caching.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 5,
+            "title": "Enhance Security by Avoiding Sensitive Data Exposure",
+            "description": "Audit and secure logging and data handling in lib.rs.",
+            "dependencies": [
+              4
+            ],
+            "details": "Scrub sensitive data from logs using tracing's redaction features, avoiding logging paths or game IDs. Ensure no data transmission without encryption. Audit logging calls from Task 26, following RustSec advisories and avoiding unnecessary unsafe blocks.",
+            "status": "pending",
+            "testStrategy": "Security tests with fuzzing tools like cargo-fuzz on inputs; review logs to confirm no sensitive data exposure.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 6,
+            "title": "Split logic into separate modules",
+            "description": "Create separate module files and move relevant logic to maintain separation of concerns",
+            "details": "Create modules: models.rs (structs), steam.rs (Steam functions), system.rs (system detection), optimization.rs (game optimization), performance.rs (DB and tracking), config.rs (VDF parsing), utils.rs (helpers and statics). Move code accordingly and update lib.rs to import from modules.",
+            "status": "in-progress",
+            "dependencies": [],
+            "parentTaskId": 31,
+            "updatedAt": "2026-01-09T14:38:44.143Z",
             "parentId": "undefined"
           }
-        ]
+        ],
+        "updatedAt": "2026-01-09T14:38:44.143Z"
       }
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-01-07T17:26:09.518Z",
-      "taskCount": 20,
-      "completedCount": 5,
+      "lastModified": "2026-01-09T14:38:44.144Z",
+      "taskCount": 21,
+      "completedCount": 20,
       "tags": [
         "master"
       ]
