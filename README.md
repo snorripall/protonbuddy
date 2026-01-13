@@ -1,20 +1,17 @@
-# Tauri + Vue 3
+# ProtonBuddy
 
-This template should help get you started developing with Tauri + Vue 3 in Vite. The template uses Vue 3 `<script setup>` SFCs, check out the [script setup docs](https://v3.vuejs.org/api/sfc-script-setup.html#sfc-script-setup) to learn more.
+A Tauri-based desktop application for Linux gaming optimization with Vue.js frontend.
 
-## Recommended IDE Setup
+## Building
 
-- [VS Code](https://code.visualstudio.com/) + [Vue - Official](https://marketplace.visualstudio.com/items?itemName=Vue.volar) + [Tauri](https://marketplace.visualstudio.com/items?itemName=tauri-apps.tauri-vscode) + [rust-analyzer](https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer)
+### Tauri App
+```bash
+cd src-tauri
+cargo build --release
+```
 
-## Crates
-
-https://crates.io/crates/steamlocate
-
-https://crates.io/crates/keyvalues-parser
-
-
-https://crates.io/crates/steamworks
-
-https://crates.io/crates/steamy-vdf
-
-https://crates.io/crates/game-scanner
+### CLI Tool
+```bash
+cd src-tauri
+cargo build --bin protonbuddy-cli --release --no-default-features
+```

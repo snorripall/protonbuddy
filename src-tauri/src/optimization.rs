@@ -1,7 +1,6 @@
 use crate::system::get_system_info;
 use crate::utils::GAME_OPTIMIZATIONS;
 use anyhow::{Context, Result};
-use dirs;
 use std::fs;
 use std::path::PathBuf;
 use tracing::info;

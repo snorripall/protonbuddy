@@ -23,6 +23,16 @@ These rules govern AI-assisted development of ProtonBuddy, a Tauri-based desktop
 - Clear separation: IPC commands for backend calls, avoid direct system access from frontend
 - Use existing crates: steamlocate, steamy-vdf, keyvalues-parser for Steam operations
 
+## Tauri 2.0 App Structure and Navigation
+- Follow the Tauri 2.0 architecture guidelines for optimal app structure: https://v2.tauri.app/concept/architecture/
+- Organize the project with:
+  - `src-tauri/` for Rust backend code (commands, plugins, system integration)
+  - `src/` for Vue.js frontend code (components, views, state management)
+  - `src-tauri/tauri.conf.json` for Tauri configuration
+- Use IPC commands for secure communication between frontend and backend
+- Implement proper error handling and async operations for non-blocking UI
+- For Tauri documentation, examples, and best practices, use Context7 by resolving the library ID '/tauri-apps/tauri' and querying specific topics
+
 ## Testing & Validation
 - Run `npm run lint` and `npm run typecheck` after Vue changes
 - Run `cargo check` and `cargo clippy` after Rust changes

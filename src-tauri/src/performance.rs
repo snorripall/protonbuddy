@@ -1,6 +1,5 @@
 use crate::models::{Change, PerformanceEntry};
 use anyhow::{Context, Result};
-use dirs;
 use rusqlite::Connection;
 use std::path::{Path, PathBuf};
 

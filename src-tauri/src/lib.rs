@@ -1,8 +1,8 @@
 #[macro_use]
 extern crate lazy_static;
 
-mod config;
-mod models;
+pub mod config;
+pub mod models;
 mod optimization;
 mod performance;
 mod steam;
@@ -12,44 +12,26 @@ mod utils;
 use anyhow::{Context, Result};
 use tracing::info;
 
+#[cfg(feature = "tauri")]
 // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
 #[tauri::command]
 fn greet(name: &str) -> String {
     format!("Hello, {}! You've been greeted from Rust!", name)
 }
 
+#[cfg(feature = "tauri")]
 #[tauri::command]
 fn scan_games() -> Result<Vec<models::Game>, String> {
-    let steam_path = steam::detect_steam_path().ok_or("Steam path not found".to_string())?;
-    let libraries = steam::parse_library_folders(&steam_path)
-        .map_err(|e| format!("Failed to parse library folders: {}", e))?;
-    let mut games = Vec::new();
-    for lib in libraries {
-        let app_dir = lib.join("steamapps");
-        let entries = std::fs::read_dir(&app_dir)
-            .map_err(|e| format!("Failed to read steamapps dir: {}", e))?;
-        for entry in entries {
-            let entry = entry.map_err(|e| format!("Failed to read entry: {}", e))?;
-            if let Some(ext) = entry.path().extension() {
-                if ext == "acf" {
-                    match steam::parse_app_manifest(&entry.path()) {
-                        Ok(game) => games.push(game),
-                        Err(e) => {
-                            eprintln!("Failed to parse ACF {}: {}", entry.path().display(), e)
-                        }
-                    }
-                }
-            }
-        }
-    }
-    Ok(games)
+    cli_scan_games()
 }
 
+#[cfg(feature = "tauri")]
 #[tauri::command]
 fn optimize_game(game_id: String) -> Result<String, String> {
-    optimization::optimize_game(game_id).map_err(|e| e.to_string())
+    cli_optimize_game(game_id)
 }
 
+#[cfg(feature = "tauri")]
 #[tauri::command]
 fn collect_performance_stats(game_id: String, params: String) -> Result<(), String> {
     let game_id_num: u32 = game_id
@@ -71,6 +53,7 @@ fn collect_performance_stats(game_id: String, params: String) -> Result<(), Stri
     Ok(())
 }
 
+#[cfg(feature = "tauri")]
 #[tauri::command]
 fn track_performance_changes(game_id: String) -> Result<Vec<String>, String> {
     let game_id_num: u32 = game_id.parse().map_err(|_| "Invalid game ID".to_string())?;
@@ -86,6 +69,7 @@ fn track_performance_changes(game_id: String) -> Result<Vec<String>, String> {
     Ok(changes_str)
 }
 
+#[cfg(feature = "tauri")]
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() -> Result<()> {
     // Set up tracing
@@ -113,4 +97,34 @@ pub fn run() -> Result<()> {
         .run(tauri::generate_context!())
         .map_err(|e| anyhow::anyhow!("Tauri error: {}", e))?;
     Ok(())
+}
+
+pub fn cli_scan_games() -> Result<Vec<models::Game>, String> {
+    let steam_path = steam::detect_steam_path().ok_or("Steam path not found".to_string())?;
+    let libraries = steam::parse_library_folders(&steam_path)
+        .map_err(|e| format!("Failed to parse library folders: {}", e))?;
+    let mut games = Vec::new();
+    for lib in libraries {
+        let app_dir = lib.join("steamapps");
+        let entries = std::fs::read_dir(&app_dir)
+            .map_err(|e| format!("Failed to read steamapps dir: {}", e))?;
+        for entry in entries {
+            let entry = entry.map_err(|e| format!("Failed to read entry: {}", e))?;
+            if let Some(ext) = entry.path().extension() {
+                if ext == "acf" {
+                    match steam::parse_app_manifest(&entry.path()) {
+                        Ok(game) => games.push(game),
+                        Err(e) => {
+                            eprintln!("Failed to parse ACF {}: {}", entry.path().display(), e)
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Ok(games)
+}
+
+pub fn cli_optimize_game(game_id: String) -> Result<String, String> {
+    optimization::optimize_game(game_id).map_err(|e| e.to_string())
 }

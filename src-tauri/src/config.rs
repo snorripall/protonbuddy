@@ -2,9 +2,9 @@ use keyvalues_serde::to_string;
 use serde::de::DeserializeOwned;
 use std::fs;
 use std::path::Path;
-use tempfile;
+use anyhow::Result;
 
-pub fn parse_vdf<T: DeserializeOwned>(path: &Path) -> Result<T, Box<dyn std::error::Error>> {
+pub fn parse_vdf<T: DeserializeOwned>(path: &Path) -> Result<T> {
     let data = fs::read_to_string(path)?;
     Ok(keyvalues_serde::from_str(&data)?)
 }
@@ -12,7 +12,7 @@ pub fn parse_vdf<T: DeserializeOwned>(path: &Path) -> Result<T, Box<dyn std::err
 pub fn write_vdf<T: serde::Serialize>(
     data: &T,
     path: &Path,
-) -> Result<(), Box<dyn std::error::Error>> {
+) -> Result<()> {
     let backup_path = path.with_extension("vdf.bak");
 
     // Handle existing backup
@@ -29,7 +29,7 @@ pub fn write_vdf<T: serde::Serialize>(
     let vdf_text = to_string(data)?;
 
     // Atomic write using temp file
-    let parent_dir = path.parent().ok_or("No parent directory")?;
+    let parent_dir = path.parent().ok_or_else(|| anyhow::anyhow!("No parent directory"))?;
     let mut temp_file = tempfile::NamedTempFile::new_in(parent_dir)?;
     std::io::Write::write_all(&mut temp_file, vdf_text.as_bytes())?;
     temp_file.persist(path)?;
@@ -40,9 +40,7 @@ pub fn write_vdf<T: serde::Serialize>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::models::{
-        Config, GameConfig, InstallConfigStore, Software, SteamApps, SteamConfig, Valve,
-    };
+    use crate::models::{Config, GameConfig};
     use std::collections::HashMap;
     use std::fs;
     use tempfile::TempDir;
