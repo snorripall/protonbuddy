@@ -107,3 +107,13 @@ fn test_gather_game_info_unified() {
     assert_eq!(game.launch_options, Some("mangohug gameperformance %COMMAND% -vulkan".to_string()));
     assert!(game.playtime_minutes.is_some());
 }
+
+#[cfg(target_os = "darwin")]
+#[test]
+fn test_macos_support() {
+    assert!(is_macos());
+    let paths = macos_steam_candidate_paths();
+    assert!(!paths.is_empty());
+
+    let _games = test_gather_macos_games().expect("Should run on macOS");
+}

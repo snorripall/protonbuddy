@@ -27,6 +27,8 @@ enum Commands {
         json: bool,
         #[arg(long)]
         yaml: bool,
+        #[arg(long)]
+        test_macos: bool,
     },
     ParseVdf {
         path: String,
@@ -90,7 +92,7 @@ fn main() -> anyhow::Result<()> {
 
 fn run_cli(cli: Cli) -> anyhow::Result<()> {
     match cli.command {
-        Commands::Scan { format, json, yaml } => {
+        Commands::Scan { format, json, yaml, test_macos } => {
             let games = protonbuddy_lib::cli_scan_games().map_err(|e| anyhow::anyhow!(e))?;
             let fmt = if json {
                 OutputFormat::Json
@@ -106,6 +108,25 @@ fn run_cli(cli: Cli) -> anyhow::Result<()> {
                 }
                 OutputFormat::Yaml => {
                     println!("{}", serde_yaml::to_string(&games).map_err(|e| anyhow::anyhow!(e))?);
+                }
+            }
+            if test_macos {
+                println!("\n=== macOS Test Scan (TESTING ONLY) ===");
+                match protonbuddy_lib::test_macos_scan_games() {
+                    Ok(macos_games) => {
+                        match fmt {
+                            OutputFormat::Table => print_game_table(&macos_games),
+                            OutputFormat::Json => {
+                                println!("{}", serde_json::to_string_pretty(&macos_games).map_err(|e| anyhow::anyhow!(e))?);
+                            }
+                            OutputFormat::Yaml => {
+                                println!("{}", serde_yaml::to_string(&macos_games).map_err(|e| anyhow::anyhow!(e))?);
+                            }
+                        }
+                    }
+                    Err(e) => {
+                        println!("macOS test scan failed: {}", e);
+                    }
                 }
             }
         }
@@ -165,7 +186,7 @@ fn run_cli(cli: Cli) -> anyhow::Result<()> {
                                 all_options.insert(app_id, options);
                             }
                         }
-        }
+                    }
                     Err(e) => {
                         eprintln!("Failed to parse {}: {}", config_file.display(), e);
                     }

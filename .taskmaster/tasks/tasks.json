@@ -2082,13 +2082,93 @@
           }
         ],
         "updatedAt": "2026-01-13T20:24:18.131Z"
+      },
+      {
+        "id": "39",
+        "title": "Add macOS Steam Paths Scanning for Testing Purposes",
+        "description": "Extend the Steam scanning functionality to include macOS-specific paths for testing only, maintaining separation from production logic via a vector of paths, scanning all libraries and localconfigs with runtime OS checks, and clearly commenting the code as testing-only.",
+        "details": "Build upon the existing Steam game information gathering module from Task 38 by adding support for macOS paths, but isolate this functionality for testing purposes without integrating it into the main production logic. Create a new function or extend an existing one to detect the operating system at runtime using std::env::consts::OS or a similar mechanism (e.g., if cfg!(target_os = \"macos\") or runtime checks). Define a Vec<String> named steam_paths that includes macOS-specific Steam installation directories such as \"/Users/<user>/Library/Application Support/Steam\" and any secondary library paths like external drives. Ensure the function scans all detected libraries for appmanifest_*.acf files and parses localconfig.vdf files from userdata directories across all paths. Do not merge this into the primary detect_steam_path function from Task 11; instead, keep it separate and invoke it only in testing contexts, such as within the CLI from Task 32 or integration tests. Add prominent comments in the code indicating that this is for testing purposes only and should not be used in production builds. Handle cases where multiple Steam installations exist by iterating over the vec and aggregating results, parsing additional metadata like game names, install dirs, and launch options as in Task 38. If necessary, update the game metadata structs to accommodate any macOS-specific differences, but minimize changes to existing models from Task 36. Ensure error handling for path not found or permission issues, logging warnings without failing the entire scan.",
+        "testStrategy": "Develop integration tests in the tests/ directory, building on the structure from Task 37, by creating macOS-specific fixtures (e.g., sample localconfig.vdf and appmanifest.acf files mimicking macOS Steam structures). Test runtime OS detection by mocking or conditionally running tests on macOS environments, verifying that the vec<steam_paths> is populated correctly and all libraries are scanned, asserting that parsed game metadata matches expected values including playtime, launch options, and install dirs. Use the CLI from Task 32 to invoke a test command that triggers the macOS scan (e.g., 'scan --macos-test'), checking stdout for aggregated game lists from multiple paths without errors. Include unit tests for the path vector construction and OS check logic, using assert_eq! on expected paths. Run cargo test on a macOS system or simulator to ensure no TrailingTokens or parsing errors occur, as addressed in Task 35, and verify that production code paths remain unaffected by commenting out or conditionally compiling the testing code. Aim for at least 85% coverage on the new functions using cargo-tarpaulin.",
+        "status": "done",
+        "dependencies": [
+          "11",
+          "32",
+          "38"
+        ],
+        "priority": "medium",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Implement Runtime OS Detection Function",
+            "description": "Develop a helper function to detect the operating system at runtime, specifically checking for macOS.",
+            "dependencies": [],
+            "details": "Use std::env::consts::OS or conditional compilation with cfg!(target_os = \"macos\") to create a function that returns a boolean indicating if the current OS is macOS. This will be used to conditionally enable macOS-specific scanning in testing contexts.",
+            "status": "pending",
+            "testStrategy": "Unit tests mocking different OS environments to verify correct detection.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 2,
+            "title": "Define macOS-Specific Steam Paths Vector",
+            "description": "Create a Vec<String> containing macOS-specific Steam installation paths for testing.",
+            "dependencies": [
+              1
+            ],
+            "details": "Define a constant or function returning a Vec<String> named steam_paths, including paths like \"/Users/<user>/Library/Application Support/Steam\" and potential secondary paths on external drives. Use runtime user detection to replace <user> dynamically if needed.",
+            "status": "pending",
+            "testStrategy": "Unit tests to ensure the vector is populated correctly with expected paths.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 3,
+            "title": "Develop Testing-Only macOS Scanning Function",
+            "description": "Build a separate function to scan macOS Steam paths for games and configs, isolated from production logic.",
+            "dependencies": [
+              1,
+              2
+            ],
+            "details": "Extend or create a new function that iterates over the steam_paths vector, scans for appmanifest_*.acf files in libraries, parses localconfig.vdf from userdata, aggregates results, and handles multiple installations. Incorporate runtime OS checks and build upon Task 38's module without modifying production detect_steam_path from Task 11.",
+            "status": "pending",
+            "testStrategy": "Integration tests with mocked directory structures simulating macOS Steam setups.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 4,
+            "title": "Integrate macOS Scanning into Testing CLI",
+            "description": "Add invocation of the macOS scanning function to the existing CLI for testing purposes.",
+            "dependencies": [
+              3
+            ],
+            "details": "Modify the CLI from Task 32 to include a new subcommand or flag that triggers the testing-only macOS scanning function, outputting aggregated game metadata. Ensure it's only accessible in testing modes and does not affect production flows.",
+            "status": "pending",
+            "testStrategy": "Integration tests spawning the CLI process with macOS scanning commands and verifying output.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 5,
+            "title": "Add Code Comments, Error Handling, and Tests",
+            "description": "Incorporate prominent comments, error handling, and update tests for the macOS scanning functionality.",
+            "dependencies": [
+              3,
+              4
+            ],
+            "details": "Add clear comments throughout the code indicating testing-only usage. Implement error handling for path not found or permissions, logging warnings. If needed, minimally update game metadata structs from Task 36 for macOS differences. Develop additional integration tests in tests/ directory using macOS-specific fixtures.",
+            "status": "pending",
+            "testStrategy": "Comprehensive tests covering error scenarios and multi-path aggregation.",
+            "parentId": "undefined"
+          }
+        ],
+        "complexity": 7,
+        "recommendedSubtasks": 0,
+        "expansionPrompt": "No further expansion needed; the task is already decomposed into appropriate subtasks. If expansion were required, generate subtasks focusing on runtime OS detection, macOS path handling, isolated scanning logic, CLI integration for testing, error handling, and comprehensive testing with fixtures.",
+        "updatedAt": "2026-01-13T22:42:34.458Z"
       }
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-01-13T22:09:06.640Z",
-      "taskCount": 28,
-      "completedCount": 28,
+      "lastModified": "2026-01-13T22:42:34.459Z",
+      "taskCount": 29,
+      "completedCount": 29,
       "tags": [
         "master"
       ]

@@ -130,3 +130,8 @@ pub fn cli_scan_games() -> Result<Vec<models::Game>, String> {
 pub fn cli_optimize_game(game_id: String) -> Result<String, String> {
     optimization::optimize_game(game_id).map_err(|e| e.to_string())
 }
+
+pub fn test_macos_scan_games() -> Result<Vec<models::Game>, String> {
+    steam::test_gather_macos_games()
+        .map_err(|e| format!("macOS test scan failed: {}", e))
+}

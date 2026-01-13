@@ -1,5 +1,5 @@
 use crate::models::Game;
-use serde::de::DeserializeOwned;
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -309,6 +309,14 @@ pub fn gather_game_info(steam_path: &Path) -> Result<Vec<Game>, Box<dyn std::err
         }
     }
 
+    // Construct full paths for games
+    for game in &mut games {
+        if steam_path.join("steamapps").exists() {
+            let full_path = steam_path.join("steamapps").join("common").join(&game.path);
+            game.path = full_path.to_string_lossy().to_string();
+        }
+    }
+
     // Enrich games with metadata from localconfig files
     // Check both direct file (fixtures) and userdata subdirectory (real Steam)
     let mut config_files = Vec::new();
@@ -342,4 +350,50 @@ pub fn gather_game_info(steam_path: &Path) -> Result<Vec<Game>, Box<dyn std::err
     }
 
     Ok(games)
+}
+
+pub fn is_macos() -> bool {
+    cfg!(target_os = "macos")
+}
+
+pub fn macos_steam_candidate_paths() -> Vec<PathBuf> {
+    let mut candidates = Vec::new();
+
+    if let Ok(home) = std::env::var("HOME") {
+        candidates.push(PathBuf::from(home).join("Library/Application Support/Steam"));
+    }
+
+    candidates
+}
+
+/// TESTING ONLY: For cross-platform testing on macOS.
+/// Do NOT use in production. Scans candidate macOS Steam paths
+/// and aggregates games using gather_game_info.
+/// Logs warnings for invalid paths.
+pub fn test_gather_macos_games() -> Result<Vec<Game>, Box<dyn std::error::Error>> {
+    if !is_macos() {
+        return Err("macOS-only function".into());
+    }
+
+    let mut all_games: Vec<Game> = vec![];
+
+    let candidates = macos_steam_candidate_paths();
+
+    for candidate in candidates {
+        if candidate.exists() && candidate.join("steamapps").exists() {
+            match gather_game_info(&candidate) {
+                Ok(games) => all_games.extend(games),
+                Err(e) => eprintln!("Failed to gather from {}: {}", candidate.display(), e),
+            }
+        } else {
+            eprintln!("Invalid macOS Steam candidate: {}", candidate.display());
+        }
+    }
+
+    // Dedup by id
+    let unique: HashMap<String, Game> = all_games.into_iter().map(|g| (g.id.clone(), g)).collect();
+    let mut unique_games: Vec<Game> = unique.into_values().collect();
+    unique_games.sort_by_key(|g| g.id.clone());
+
+    Ok(unique_games)
 }
