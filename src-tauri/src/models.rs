@@ -5,6 +5,15 @@ pub struct Game {
     pub id: String,
     pub name: String,
     pub path: String,
+    pub size_on_disk: Option<u64>,
+    pub state_flags: Option<u32>,
+    pub last_updated: Option<i64>,
+    pub launch_options: Option<String>,
+    pub playtime_minutes: Option<u32>,
+    pub last_played: Option<i64>,
+    pub buildid: Option<u32>,
+    pub bytes_downloaded: Option<u64>,
+    pub bytes_to_download: Option<u64>,
 }
 
 #[derive(serde::Deserialize)]
@@ -23,6 +32,10 @@ pub struct AppManifest {
     pub appid: String,
     pub name: String,
     pub installdir: String,
+    pub StateFlags: Option<u32>,
+    pub SizeOnDisk: Option<u64>,
+    pub LastUpdated: Option<i64>,
+    pub LastPlayed: Option<i64>,
 }
 
 #[derive(Debug)]
@@ -31,7 +44,7 @@ pub struct SystemInfo {
     pub has_mangohud: bool,
 }
 
-#[derive(Debug)]
+#[derive(serde::Serialize, serde::Deserialize, Debug)]
 pub struct PerformanceEntry {
     pub game_id: u32,
     pub timestamp: i64,
@@ -76,15 +89,18 @@ pub struct SteamConfig {
 
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct Valve {
-    pub Steam: SteamConfig,
+    #[serde(rename = "Steam")]
+    pub steam: SteamConfig,
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct Software {
-    pub Valve: Valve,
+    #[serde(rename = "Valve")]
+    pub valve: Valve,
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct InstallConfigStore {
-    pub Software: Software,
+    #[serde(rename = "Software")]
+    pub software: Software,
 }

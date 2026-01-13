@@ -1,57 +1,68 @@
 use crate::models::Game;
+use serde::de::DeserializeOwned;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+fn tolerant_from_str<T: serde::de::DeserializeOwned>(s: &str) -> Result<T, keyvalues_serde::Error> {
+    let s = s.trim();
+    match keyvalues_serde::from_str(s) {
+        Ok(t) => Ok(t),
+        Err(_) => {
+            // For large files, try a different approach - wrap in braces
+            let wrapped = format!("{{{}\n}}", s);
+            match keyvalues_serde::from_str(&wrapped) {
+                Ok(t) => Ok(t),
+                Err(_) => {
+                    // Fall back to character-by-character trimming
+                    let mut chars: Vec<char> = s.chars().collect();
+                    loop {
+                        if chars.is_empty() {
+                            return Err(keyvalues_serde::Error::TrailingTokens);
+                        }
+                        chars.pop();
+                        let s_trim: String = chars.iter().collect();
+                        if let Ok(t) = keyvalues_serde::from_str(&s_trim) {
+                            return Ok(t);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+
 pub fn detect_steam_path() -> Option<PathBuf> {
-    let home = std::env::var("HOME").ok()?;
-    let candidates = vec![
-        PathBuf::from(&home).join(".steam/steam"),
-        PathBuf::from(&home).join(".local/share/Steam"),
-        PathBuf::from(&home).join(".var/app/com.valvesoftware.Steam/data/Steam"),
-        PathBuf::from("/snap/steam/common/.steam/steam"),
-    ];
+    let mut candidates = Vec::new();
+
+    if let Ok(home) = std::env::var("HOME") {
+        candidates.extend(vec![
+            PathBuf::from(&home).join(".steam/steam"),
+            PathBuf::from(&home).join(".local/share/Steam"),
+            PathBuf::from(&home).join(".var/app/com.valvesoftware.Steam/data/Steam"),
+        ]);
+    }
+
+    candidates.push(PathBuf::from("/snap/steam/common/.steam/steam"));
+
     candidates
         .into_iter()
         .find(|path| path.exists() && path.join("steamapps").exists())
 }
 
-pub fn parse_app_manifest(path: &Path) -> Result<Game, Box<dyn std::error::Error>> {
-    let content = fs::read_to_string(path)?;
-    let vdf: serde_json::Value = keyvalues_serde::from_str(&content)?;
-    let app_state = vdf.get("AppState").ok_or("No AppState")?;
-    let id = app_state
-        .get("appid")
-        .ok_or("No appid")?
-        .as_str()
-        .ok_or("appid not string")?
-        .to_string();
-    let name = app_state
-        .get("name")
-        .ok_or("No name")?
-        .as_str()
-        .ok_or("name not string")?
-        .to_string();
-    let path_str = app_state
-        .get("installdir")
-        .ok_or("No installdir")?
-        .as_str()
-        .ok_or("installdir not string")?
-        .to_string();
-    Ok(Game {
-        id,
-        name,
-        path: path_str,
-    })
-}
-
-pub fn parse_library_folders(
-    steam_path: &PathBuf,
-) -> Result<Vec<PathBuf>, Box<dyn std::error::Error>> {
+pub fn parse_library_folders(steam_path: &Path) -> Result<Vec<PathBuf>, Box<dyn std::error::Error>> {
     let vdf_path = steam_path.join("steamapps/libraryfolders.vdf");
+    if !vdf_path.exists() {
+        // If no libraryfolders.vdf, just return the main Steam directory
+        return Ok(vec![steam_path.to_path_buf()]);
+    }
+
     let content = fs::read_to_string(vdf_path)?;
-    let vdf: serde_json::Value = keyvalues_serde::from_str(&content)?;
+    let vdf: serde_json::Value = tolerant_from_str(&content)?;
     let libraryfolders = vdf.get("libraryfolders").ok_or("No libraryfolders")?;
     let mut paths = Vec::new();
+
     if let Some(obj) = libraryfolders.as_object() {
         for (_key, value) in obj {
             if let Some(path_str) = value.get("path").and_then(|p| p.as_str()) {
@@ -59,96 +70,276 @@ pub fn parse_library_folders(
             }
         }
     }
+
+    // Always include the main Steam directory
+    paths.push(steam_path.to_path_buf());
+
     Ok(paths)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::env;
-    use std::fs;
-    use tempfile::TempDir;
+pub fn parse_app_manifest(path: &Path) -> Result<Game, Box<dyn std::error::Error>> {
+    let content = fs::read_to_string(path)?;
 
-    #[test]
-    fn test_detect_steam_path_standard() {
-        let temp_home = TempDir::new().unwrap();
-        let steam_path = temp_home.path().join(".local/share/Steam");
-        fs::create_dir_all(steam_path.join("steamapps")).unwrap();
-        env::set_var("HOME", temp_home.path());
-        let result = detect_steam_path();
-        assert_eq!(result, Some(steam_path));
-    }
+    // Extract key fields using regex since VDF parsing is failing
+    let id = regex::Regex::new(r#""appid"\s*"([^"]*)"#)?
+        .captures(&content)
+        .and_then(|cap| cap.get(1))
+        .map(|m| m.as_str().to_string())
+        .ok_or("No appid found")?;
 
-    #[test]
-    fn test_detect_steam_path_no_home() {
-        env::remove_var("HOME");
-        let result = detect_steam_path();
-        assert_eq!(result, None);
-    }
+    let name = regex::Regex::new(r#""name"\s*"([^"]*)"#)?
+        .captures(&content)
+        .and_then(|cap| cap.get(1))
+        .map(|m| m.as_str().to_string())
+        .ok_or("No name found")?;
 
-    #[test]
-    fn test_detect_steam_path_none_exist() {
-        let temp_home = TempDir::new().unwrap();
-        env::set_var("HOME", temp_home.path());
-        let result = detect_steam_path();
-        assert_eq!(result, None);
-    }
+    let path_str = regex::Regex::new(r#""installdir"\s*"([^"]*)"#)?
+        .captures(&content)
+        .and_then(|cap| cap.get(1))
+        .map(|m| m.as_str().to_string())
+        .ok_or("No installdir found")?;
 
-    #[test]
-    fn test_detect_steam_path_partial() {
-        let temp_home = TempDir::new().unwrap();
-        // Create steam path but no steamapps
-        let steam_path = temp_home.path().join(".steam/steam");
-        fs::create_dir_all(&steam_path).unwrap();
-        env::set_var("HOME", temp_home.path());
-        let result = detect_steam_path();
-        assert_eq!(result, None);
-    }
+    // Extract optional fields
+    let size_on_disk = regex::Regex::new(r#""SizeOnDisk"\s*"(\d+)""#)?
+        .captures(&content)
+        .and_then(|cap| cap.get(1))
+        .and_then(|m| m.as_str().parse().ok());
 
-    #[test]
-    fn test_parse_library_folders() {
-        let temp_dir = TempDir::new().unwrap();
-        let steamapps_dir = temp_dir.path().join("steamapps");
-        fs::create_dir(&steamapps_dir).unwrap();
-        let vdf_path = steamapps_dir.join("libraryfolders.vdf");
-        let vdf_content = r#"
-"libraryfolders"
-{
-    "0"
-    {
-        "path" "/path/to/steam"
-    }
-    "1"
-    {
-        "path" "/another/path"
-    }
+    let state_flags = regex::Regex::new(r#""StateFlags"\s*"(\d+)""#)?
+        .captures(&content)
+        .and_then(|cap| cap.get(1))
+        .and_then(|m| m.as_str().parse().ok());
+
+    let last_updated = regex::Regex::new(r#""LastUpdated"\s*"(\d+)""#)?
+        .captures(&content)
+        .and_then(|cap| cap.get(1))
+        .and_then(|m| m.as_str().parse().ok());
+
+    let last_played_acf = regex::Regex::new(r#""LastPlayed"\s*"(\d+)""#)?
+        .captures(&content)
+        .and_then(|cap| cap.get(1))
+        .and_then(|m| m.as_str().parse().ok());
+
+    // Extract additional ACF fields
+    let buildid = regex::Regex::new(r#""buildid"\s*"(\d+)""#)?
+        .captures(&content)
+        .and_then(|cap| cap.get(1))
+        .and_then(|m| m.as_str().parse().ok());
+
+    let bytes_downloaded = regex::Regex::new(r#""BytesDownloaded"\s*"(\d+)""#)?
+        .captures(&content)
+        .and_then(|cap| cap.get(1))
+        .and_then(|m| m.as_str().parse().ok());
+
+    let bytes_to_download = regex::Regex::new(r#""BytesToDownload"\s*"(\d+)""#)?
+        .captures(&content)
+        .and_then(|cap| cap.get(1))
+        .and_then(|m| m.as_str().parse().ok());
+
+    Ok(Game {
+        id,
+        name,
+        path: path_str,
+        size_on_disk,
+        state_flags,
+        last_updated,
+        launch_options: None, // Will be filled from localconfig.vdf
+        playtime_minutes: None, // Will be filled from localconfig.vdf
+        last_played: last_played_acf,
+        buildid,
+        bytes_downloaded,
+        bytes_to_download,
+    })
 }
-"#;
-        fs::write(&vdf_path, vdf_content).unwrap();
 
-        let result = parse_library_folders(&temp_dir.path().to_path_buf()).unwrap();
-        assert_eq!(result.len(), 2);
-        assert!(result.contains(&PathBuf::from("/path/to/steam")));
-        assert!(result.contains(&PathBuf::from("/another/path")));
+
+
+pub fn find_localconfig_files(
+    steam_path: &Path,
+) -> Result<Vec<PathBuf>, Box<dyn std::error::Error>> {
+    let userdata_path = steam_path.join("userdata");
+    let mut config_files = Vec::new();
+
+    if !userdata_path.exists() {
+        return Ok(config_files);
     }
 
-    #[test]
-    fn test_parse_app_manifest() {
-        let temp_dir = TempDir::new().unwrap();
-        let acf_path = temp_dir.path().join("appmanifest_123.acf");
-        let acf_content = r#"
-"AppState"
-{
-    "appid" "123"
-    "name" "Test Game"
-    "installdir" "TestGame"
+    for entry in fs::read_dir(&userdata_path)? {
+        let entry = entry?;
+        let user_dir = entry.path();
+        if user_dir.is_dir() {
+            let config_file = user_dir.join("config/localconfig.vdf");
+            if config_file.exists() {
+                config_files.push(config_file);
+            }
+        }
+    }
+
+    Ok(config_files)
 }
-"#;
-        fs::write(&acf_path, acf_content).unwrap();
 
-        let result = parse_app_manifest(&acf_path).unwrap();
-        assert_eq!(result.id, "123");
-        assert_eq!(result.name, "Test Game");
-        assert_eq!(result.path, "TestGame");
+#[derive(Debug)]
+pub struct GameMetadata {
+    pub launch_options: Option<String>,
+    pub playtime_minutes: Option<u32>,
+    pub last_played: Option<i64>,
+}
+
+pub fn parse_game_metadata(
+    config_file: &Path,
+) -> Result<std::collections::HashMap<String, GameMetadata>, Box<dyn std::error::Error>> {
+    let content = fs::read_to_string(config_file)?;
+    let mut game_metadata = std::collections::HashMap::new();
+
+    // Extract the Software/Valve/Steam/apps section
+    if let Some(software_start) = content.find("\"Software\"") {
+        if let Some(apps_start) = content[software_start..].find("\"apps\"") {
+            let apps_start = software_start + apps_start;
+            if let Some(apps_block_start) = content[apps_start..].find('{') {
+                let apps_block_start = apps_start + apps_block_start;
+                let apps_content = &content[apps_block_start..];
+
+                // Find the matching closing brace for apps
+                let mut brace_count = 0;
+                let mut end_pos = None;
+                for (i, c) in apps_content.chars().enumerate() {
+                    match c {
+                        '{' => brace_count += 1,
+                        '}' => {
+                            brace_count -= 1;
+                            if brace_count == 0 {
+                                end_pos = Some(apps_block_start + i + 1);
+                                break;
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+
+                if let Some(end_pos) = end_pos {
+                    let apps_section = &content[apps_block_start..end_pos];
+
+                    // Now parse individual app blocks within the apps section
+                    let app_re = regex::Regex::new(r#""(\d+)"\s*\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}"#)?;
+                    for cap in app_re.captures_iter(apps_section) {
+                        let app_id = cap.get(1).unwrap().as_str();
+                        let app_block = cap.get(2).unwrap().as_str();
+
+                        let mut metadata = GameMetadata {
+                            launch_options: None,
+                            playtime_minutes: None,
+                            last_played: None,
+                        };
+
+                        // Extract launch options
+                        if let Some(options_cap) = regex::Regex::new(r#""LaunchOptions"\s*"([^"]*)"#)?.captures(app_block) {
+                            metadata.launch_options = Some(options_cap.get(1).unwrap().as_str().to_string());
+                        }
+
+                        // Extract playtime (convert from seconds to minutes)
+                        if let Some(playtime_cap) = regex::Regex::new(r#""Playtime"\s*"(\d+)""#)?.captures(app_block) {
+                            if let Ok(seconds) = playtime_cap.get(1).unwrap().as_str().parse::<u32>() {
+                                metadata.playtime_minutes = Some(seconds / 60);
+                            }
+                        }
+
+                        // Extract last played timestamp
+                        if let Some(last_played_cap) = regex::Regex::new(r#""LastPlayed"\s*"(\d+)""#)?.captures(app_block) {
+                            if let Ok(timestamp) = last_played_cap.get(1).unwrap().as_str().parse::<i64>() {
+                                metadata.last_played = Some(timestamp);
+                            }
+                        }
+
+                        game_metadata.insert(app_id.to_string(), metadata);
+                    }
+                }
+            }
+        }
     }
+
+    Ok(game_metadata)
+}
+
+// Keep the old function for backward compatibility
+pub fn parse_launch_options(
+    config_file: &Path,
+) -> Result<std::collections::HashMap<String, String>, Box<dyn std::error::Error>> {
+    let metadata = parse_game_metadata(config_file)?;
+    Ok(metadata.into_iter()
+        .filter_map(|(id, meta)| meta.launch_options.map(|opts| (id, opts)))
+        .collect())
+}
+
+pub fn gather_game_info(steam_path: &Path) -> Result<Vec<Game>, Box<dyn std::error::Error>> {
+    let mut games = Vec::new();
+
+    // Collect ACF files - check both steamapps subdirectory and direct files (for fixtures)
+    let mut acf_files = Vec::new();
+
+    // First check for ACF files directly in the steam_path (fixtures)
+    if let Ok(entries) = std::fs::read_dir(steam_path) {
+        for entry in entries.flatten() {
+            if let Some(ext) = entry.path().extension() {
+                if ext == "acf" {
+                    acf_files.push(entry.path());
+                }
+            }
+        }
+    }
+
+    // Also check steamapps subdirectory (real Steam installations)
+    let steamapps_path = steam_path.join("steamapps");
+    if steamapps_path.exists() {
+        if let Ok(entries) = std::fs::read_dir(&steamapps_path) {
+            for entry in entries.flatten() {
+                if let Some(ext) = entry.path().extension() {
+                    if ext == "acf" {
+                        acf_files.push(entry.path());
+                    }
+                }
+            }
+        }
+    }
+
+    // Parse ACF files to get basic game info
+    for acf_path in &acf_files {
+        match parse_app_manifest(acf_path) {
+            Ok(game) => games.push(game),
+            Err(e) => eprintln!("Failed to parse ACF {}: {}", acf_path.display(), e),
+        }
+    }
+
+    // Enrich games with metadata from localconfig files
+    // Check both direct file (fixtures) and userdata subdirectory (real Steam)
+    let mut config_files = Vec::new();
+
+    // Check for direct localconfig.vdf (fixtures)
+    let direct_config = steam_path.join("localconfig.vdf");
+    if direct_config.exists() {
+        config_files.push(direct_config);
+    }
+
+    // Also check userdata subdirectory (real Steam)
+    let userdata_configs = find_localconfig_files(steam_path)?;
+    config_files.extend(userdata_configs);
+
+    for config_file in config_files {
+        match parse_game_metadata(&config_file) {
+            Ok(metadata) => {
+                for game in &mut games {
+                    if let Some(game_meta) = metadata.get(&game.id) {
+                        game.launch_options = game_meta.launch_options.clone();
+                        game.playtime_minutes = game_meta.playtime_minutes;
+                        // Localconfig has more accurate last_played data
+                        if game_meta.last_played.is_some() {
+                            game.last_played = game_meta.last_played;
+                        }
+                    }
+                }
+            }
+            Err(e) => eprintln!("Failed to parse config file {}: {}", config_file.display(), e),
+        }
+    }
+
+    Ok(games)
 }

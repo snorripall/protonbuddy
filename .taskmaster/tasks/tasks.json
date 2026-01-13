@@ -2,7 +2,7 @@
   "master": {
     "tasks": [
       {
-        "id": 11,
+        "id": "11",
         "title": "Implement Steam Installation Path Detection",
         "description": "Create a Rust function to automatically detect the Steam installation path on Linux systems.",
         "details": "Use Rust's std::path::Path and std::env to check common Steam paths like ~/.steam/steam or ~/.local/share/Steam. Handle cases where Steam is installed via Flatpak or other methods. Pseudo-code: fn detect_steam_path() -> Option<PathBuf> { if let Ok(home) = env::var('HOME') { let paths = vec![Path::new(&home).join('.steam/steam'), Path::new(&home).join('.local/share/Steam')]; for p in paths { if p.exists() && p.join('steamapps').exists() { return Some(p); } } } None } Use up-to-date Rust 1.80+ best practices for path handling.",
@@ -78,7 +78,7 @@
         "updatedAt": "2026-01-07T13:31:02.955Z"
       },
       {
-        "id": 12,
+        "id": "12",
         "title": "Implement Scanning of Installed Steam Games",
         "description": "Develop functionality to scan and list all installed Steam games using the detected Steam path.",
         "details": "Parse libraryfolders.vdf to get library paths, then read appmanifest_*.acf files in steamapps directories to extract game IDs, names, and install dirs. Use Rust's std::fs and a VDF parsing library like keyvalues-serde (up-to-date crate as of 2023). Pseudo-code: fn scan_games(steam_path: &Path) -> Vec<Game> { let lib_vdf = steam_path.join('steamapps/libraryfolders.vdf'); let libraries = parse_vdf(&lib_vdf); let mut games = Vec::new(); for lib in libraries { let app_dir = Path::new(&lib).join('steamapps'); for entry in fs::read_dir(app_dir)? { if entry.path().extension() == 'acf' { let game = parse_acf(&entry.path()); games.push(game); } } } games }",
@@ -95,9 +95,10 @@
             "description": "Add the keyvalues-serde crate to the project dependencies for handling VDF file parsing.",
             "dependencies": [],
             "details": "Update the Cargo.toml file to include 'keyvalues-serde' with a version compatible as of 2023, such as the latest stable release. Ensure it integrates with Rust's std::fs for file operations.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": null,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-13T22:09:04.339Z"
           },
           {
             "id": 2,
@@ -107,9 +108,10 @@
               1
             ],
             "details": "Define a struct for library data and use keyvalues-serde to deserialize the VDF content from the file located at steam_path.join('steamapps/libraryfolders.vdf'). Handle nested key-values to get all library paths.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": "Unit tests with sample libraryfolders.vdf files to verify accurate extraction of paths.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-13T22:09:04.880Z"
           },
           {
             "id": 3,
@@ -119,9 +121,10 @@
               1
             ],
             "details": "Create a Game struct with fields for ID, name, and install dir. Use keyvalues-serde to parse the ACF file content into the struct, extracting keys like 'appid', 'name', and 'installdir'.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": "Unit tests using sample ACF files to check correct parsing of game information.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-13T22:09:05.437Z"
           },
           {
             "id": 4,
@@ -132,9 +135,10 @@
               3
             ],
             "details": "In the scan_games function, load and parse libraryfolders.vdf, then for each library path, read the steamapps directory, filter for .acf files, parse each using the app manifest function, and collect into a Vec<Game>. Use Path and fs::read_dir for directory iteration.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": "Integration tests with a mocked Steam directory structure to validate the full scanning process.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-13T22:09:06.078Z"
           },
           {
             "id": 5,
@@ -144,15 +148,16 @@
               4
             ],
             "details": "Wrap functions in Result types, handle errors like file not found, invalid VDF format, or directory read failures using Rust's std::io::Error and keyvalues-serde error types. Add logging for debugging and ensure the function returns an empty vec or error appropriately.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": "Error handling tests simulating invalid files or missing directories to ensure graceful failure.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-13T22:09:06.639Z"
           }
         ],
-        "updatedAt": "2026-01-07T14:35:48.466Z"
+        "updatedAt": "2026-01-13T22:09:06.639Z"
       },
       {
-        "id": 13,
+        "id": "13",
         "title": "Implement VDF File Parsing",
         "description": "Create Rust utilities to read and parse Steam's VDF configuration files.",
         "details": "Utilize the keyvalues-serde crate for parsing VDF format. Implement structs for common VDF structures like launch options. Handle nested key-values. Pseudo-code: use keyvalues_serde::from_vdf; fn parse_vdf<T: DeserializeOwned>(path: &Path) -> Result<T> { let data = fs::read_to_string(path)?; from_vdf(&data) } Ensure compatibility with latest Steam VDF formats as of 2023.",
@@ -230,7 +235,7 @@
         "updatedAt": "2026-01-07T17:18:00.166Z"
       },
       {
-        "id": 14,
+        "id": "14",
         "title": "Implement Launch Parameter Optimization Logic",
         "description": "Develop logic to analyze game data and generate optimal launch parameters.",
         "details": "Based on game ID and system info, suggest parameters like PROTON_USE_WINED3D=1 or GAMEMODE=1. Use a rules-based system or simple ML if needed, but keep direct: match game against known optimizations. Pseudo-code: fn optimize_params(game_id: u32, system_info: &SystemInfo) -> String { match game_id { 123 => \"-windowed -w 1920\".to_string(), _ => if system_info.has_gamemode { \"gamemoderun %command%\".to_string() } else { String::new() } } } Research up-to-date optimizations from ProtonDB or similar as of 2023.",
@@ -308,7 +313,7 @@
         "updatedAt": "2026-01-07T17:26:09.518Z"
       },
       {
-        "id": 15,
+        "id": "15",
         "title": "Implement Writing to VDF Files",
         "description": "Create functionality to modify and write launch options to Steam's VDF files.",
         "details": "Use keyvalues-serde to serialize and write VDF. Update the 'UserConfig' section in config.vdf or per-game configs. Pseudo-code: fn write_launch_options(game_id: u32, params: &str, vdf_path: &Path) -> Result<()> { let mut config: Config = parse_vdf(vdf_path)?; config.games[game_id].launch_options = params.to_string(); let data = to_vdf(&config)?; fs::write(vdf_path, data) } Handle backups and atomic writes for safety.",
@@ -387,7 +392,7 @@
         "updatedAt": "2026-01-09T12:10:35.624Z"
       },
       {
-        "id": 16,
+        "id": "16",
         "title": "Implement Linux Distribution Detection",
         "description": "Develop a function to identify the user's Linux distribution.",
         "details": "Read /etc/os-release or use sysinfo crate. Map to known distros for tool compatibility. Pseudo-code: fn detect_distro() -> String { let release = fs::read_to_string(\"/etc/os-release\")?; for line in release.lines() { if line.starts_with(\"ID=\") { return line.split('=').nth(1).unwrap().to_string(); } } \"unknown\".to_string() } Use up-to-date sysinfo 0.30+ for robustness.",
@@ -462,7 +467,7 @@
         "updatedAt": "2026-01-09T12:18:58.166Z"
       },
       {
-        "id": 17,
+        "id": "17",
         "title": "Implement Package Detection for Gaming Tools",
         "description": "Check for installed packages like MangoHUD and GameMode.",
         "details": "Use Command::new('which') or 'pkg-config' to check presence. Distro-specific: for Ubuntu use dpkg, etc. Pseudo-code: fn is_package_installed(pkg: &str, distro: &str) -> bool { match distro { \"ubuntu\" => Command::new(\"dpkg\").args([\"-s\", pkg]).status().map(|s| s.success()).unwrap_or(false), _ => Command::new(\"which\").arg(pkg).status().map(|s| s.success()).unwrap_or(false) } } Check MangoHUD, gamemoded, etc.",
@@ -540,7 +545,7 @@
         "updatedAt": "2026-01-09T12:57:12.292Z"
       },
       {
-        "id": 18,
+        "id": "18",
         "title": "Set Up Local Storage for Performance Data",
         "description": "Implement a local database to store performance statistics.",
         "details": "Use rusqlite crate for SQLite DB in app data dir. Schema: table performances (game_id, timestamp, fps_avg, params, notes). Pseudo-code: fn init_db() -> Connection { let path = tauri::api::path::data_dir().unwrap().join(\"protonbuddy.db\"); Connection::open(&path)?; conn.execute(\"CREATE TABLE IF NOT EXISTS performances (...) \", [])?; conn } Up-to-date rusqlite 0.31+.",
@@ -616,7 +621,7 @@
         "updatedAt": "2026-01-09T12:53:06.368Z"
       },
       {
-        "id": 19,
+        "id": "19",
         "title": "Integrate MangoHUD for Launch Parameters",
         "description": "Add optional MangoHUD parameters to game launches if installed.",
         "details": "If MangoHUD detected, append 'MANGOHUD=1' to params. Collect stats via logs. Pseudo-code: fn add_mangohud(params: &mut String, has_mangohud: bool) { if has_mangohud { params.push_str(\" MANGOHUD=1\"); } } Integrate with optimization logic.",
@@ -697,7 +702,7 @@
         "updatedAt": "2026-01-09T13:10:49.581Z"
       },
       {
-        "id": 20,
+        "id": "20",
         "title": "Implement Performance Data Collection",
         "description": "Collect and store game performance statistics using MangoHUD.",
         "details": "Parse MangoHUD output logs after game sessions, extract metrics like FPS, and store in DB. Use tauri invoke to trigger collection. Pseudo-code: fn collect_stats(game_id: u32, log_path: &Path) { let logs = fs::read_to_string(log_path)?; let fps = parse_fps_from_logs(&logs); db_insert(game_id, now(), fps, current_params); }",
@@ -776,7 +781,7 @@
         "updatedAt": "2026-01-09T13:17:22.938Z"
       },
       {
-        "id": 21,
+        "id": "21",
         "title": "Implement Performance Tracking Logic",
         "description": "Analyze stored data to detect performance changes over time.",
         "details": "Query DB for historical data, compute deltas for updates or params changes. Flag regressions. Pseudo-code: fn track_changes(game_id: u32) -> Vec<Change> { let history = db_query(\"SELECT * FROM performances WHERE game_id = ? ORDER BY timestamp\", [game_id])?; let mut changes = Vec::new(); for i in 1..history.len() { let delta = history[i].fps - history[i-1].fps; if delta < -5 { changes.push(Change::Regression(delta)); } } changes }",
@@ -854,7 +859,7 @@
         "updatedAt": "2026-01-09T13:33:41.746Z"
       },
       {
-        "id": 22,
+        "id": "22",
         "title": "Create Tauri Commands for Backend-Frontend Communication",
         "description": "Define Tauri commands to expose backend functions to Vue.js frontend.",
         "details": "In main.rs, use tauri::command macro for functions like scan_games, optimize_game. Pseudo-code: #[tauri::command] fn scan_games() -> Vec<Game> { ... } fn main() { tauri::Builder::default().invoke_handler(tauri::generate_handler![scan_games, ...]).run(...); } Use Tauri v1.7+.",
@@ -931,7 +936,7 @@
         "updatedAt": "2026-01-07T14:34:49.593Z"
       },
       {
-        "id": 23,
+        "id": "23",
         "title": "Develop Vue.js Component for Game List Display",
         "description": "Create a Vue component to display scanned Steam games.",
         "details": "Use Vue 3 composition API. Fetch data via Tauri invoke. <template><ul v-for=\"game in games\"><li>{{ game.name }}</li></ul></template> <script setup> const games = ref([]); onMounted(async () => { games.value = await invoke('scan_games'); }); </script>",
@@ -1010,7 +1015,7 @@
         "updatedAt": "2026-01-09T15:01:15.627Z"
       },
       {
-        "id": 24,
+        "id": "24",
         "title": "Implement UI for Applying Launch Optimizations",
         "description": "Create Vue interface to select games and apply optimized parameters.",
         "details": "Button to trigger optimization, call Tauri command to write VDF. Show confirmation. Use Vuex or Pinia for state if needed, but keep simple.",
@@ -1091,7 +1096,7 @@
         "updatedAt": "2026-01-09T15:02:11.494Z"
       },
       {
-        "id": 25,
+        "id": "25",
         "title": "Develop UI for Performance Monitoring",
         "description": "Create Vue component to display performance history and changes.",
         "details": "Chart using Chart.js for FPS over time. Fetch data via Tauri command. Highlight regressions.",
@@ -1109,9 +1114,10 @@
             "description": "Create the basic Vue component file and structure for the performance monitoring UI.",
             "dependencies": [],
             "details": "Use Vue 3 composition API to initialize the component. Include necessary imports and setup for template, script, and style sections.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": "Unit tests for component mounting and basic rendering using Vue Test Utils.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-13T20:54:13.047Z"
           },
           {
             "id": 2,
@@ -1121,9 +1127,10 @@
               1
             ],
             "details": "Install Chart.js via npm, import it into the component, and prepare a canvas element in the template for the chart.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": "Verify Chart.js initialization and basic chart rendering in isolation.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-13T20:57:18.734Z"
           },
           {
             "id": 3,
@@ -1133,9 +1140,10 @@
               1
             ],
             "details": "Use Tauri's invoke function to call a backend command that retrieves FPS history data. Store the data in a reactive state using ref or reactive.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": "Mock Tauri invoke in tests to simulate data fetching and check state updates.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-13T21:01:24.439Z"
           },
           {
             "id": 4,
@@ -1146,9 +1154,10 @@
               3
             ],
             "details": "Create a line chart with Chart.js, mapping the fetched FPS data to the chart's datasets. Update the chart when data is loaded, possibly using onMounted or watchers.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": "Integration tests to ensure chart updates correctly with sample data.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-13T21:02:16.860Z"
           },
           {
             "id": 5,
@@ -1158,15 +1167,16 @@
               4
             ],
             "details": "Analyze the FPS data to detect drops or regressions, then use Chart.js annotations or custom plugins to visually highlight these points on the chart.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": "Test regression detection algorithm and visual highlighting with predefined data sets.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-13T21:04:11.855Z"
           }
         ],
-        "updatedAt": "2026-01-09T13:32:56.961Z"
+        "updatedAt": "2026-01-13T21:04:11.855Z"
       },
       {
-        "id": 26,
+        "id": "26",
         "title": "Implement Error Handling and Logging",
         "description": "Add robust error handling and logging to backend functions.",
         "details": "Use anyhow crate for errors, tracing for logging. Log to file in app dir.",
@@ -1245,7 +1255,7 @@
         "updatedAt": "2026-01-09T14:08:22.295Z"
       },
       {
-        "id": 27,
+        "id": "27",
         "title": "Integrate System Integration Checks into Optimization",
         "description": "Incorporate distro and package detection into param optimization.",
         "details": "Adjust params based on detected tools, e.g., use gamemoded if on systemd distro.",
@@ -1324,7 +1334,7 @@
         "updatedAt": "2026-01-09T13:39:28.168Z"
       },
       {
-        "id": 28,
+        "id": "28",
         "title": "Implement Backup Mechanism for VDF Files",
         "description": "Create backups before modifying VDF files.",
         "details": "Copy original to .bak before write.",
@@ -1403,7 +1413,7 @@
         "updatedAt": "2026-01-09T14:17:27.581Z"
       },
       {
-        "id": 29,
+        "id": "29",
         "title": "Add User Configuration Options",
         "description": "Allow users to toggle features like MangoHUD via UI.",
         "details": "Store in tauri-plugin-store, reflect in params.",
@@ -1481,7 +1491,7 @@
         "updatedAt": "2026-01-09T14:21:34.668Z"
       },
       {
-        "id": 30,
+        "id": "30",
         "title": "Optimize Application Performance and Build",
         "description": "Ensure app is efficient, compile for release.",
         "details": "Profile Rust code, minimize Vue bundle size.",
@@ -1558,7 +1568,7 @@
         "updatedAt": "2026-01-09T14:24:14.075Z"
       },
       {
-        "id": 31,
+        "id": "31",
         "title": "Refactor lib.rs to Align with Project Rules and Best Practices",
         "description": "Refactor the lib.rs file to adhere to Rust conventions, incorporate rustfmt and clippy, ensure separation of business logic from UI, implement secure error handling, input validation, use recommended crates, optimize for gaming performance, and enhance security by avoiding sensitive data exposure.",
         "details": "Begin by running cargo fmt to enforce consistent code style per Rust's official conventions (e.g., snake_case for functions, 4-space indentation) and cargo clippy --fix to address lints for idiomatic Rust, focusing on performance and safety as per Clippy's 2023+ categories like perf and complexity. Maintain clear separation between business logic (e.g., game scanning, parameter optimization) and UI by ensuring lib.rs exposes only pure functions or Tauri commands without direct UI dependencies, aligning with Tauri's backend-frontend split. Implement proper error handling using anyhow::Result for propagation and thiserror for custom errors, wrapping internal details (e.g., return user-friendly messages like 'Failed to read configuration' instead of exposing file paths or stack traces). Validate all inputs, especially paths, to prevent path traversal attacks by using std::path::PathBuf::canonicalize() and checking for '..' components, integrating with existing functions from Tasks 11, 12, and 15. Replace custom implementations with established crates: use steamlocate (v0.3+) for Steam path detection (replacing Task 11's manual checks) and steamy-vdf (v0.3+) for VDF parsing/writing (updating Task 12 and 15). Optimize for gaming workloads by employing efficient data structures (e.g., HashMap for game lookups), minimizing I/O operations through caching (e.g., memoize distro detection from Task 16), and using async-std or tokio for non-blocking operations if parsing large logs (e.g., in Task 20). Ensure security by scrubbing sensitive data from logs (using tracing's redaction features to avoid logging paths or game IDs that could reveal user libraries) and never transmitting data without encryption; audit all logging calls from Task 26 to comply. Research incorporates best practices from Rust 1.80+ (e.g., const generics for perf), Cargo's workspace optimizations, and security guidelines from RustSec advisories (e.g., avoid unsafe blocks unless necessary). Pseudo-code example for secure path handling: fn safe_read_vdf(path: &str) -> Result<Vdf> { let safe_path = PathBuf::from(path).canonicalize()?; if safe_path.starts_with(get_steam_root()?) { steamy_vdf::from_file(&safe_path) } else { Err(anyhow!('Invalid path')) } }",
@@ -1653,7 +1663,7 @@
         "updatedAt": "2026-01-09T15:00:15.056Z"
       },
       {
-        "id": 32,
+        "id": "32",
         "title": "Implement CLI for Testing All Built Functionality",
         "description": "Develop a simple command-line interface in Rust that allows testing of all implemented backend functionalities by executing various commands and outputting key information such as game lists, optimization parameters, backups, and performance data.",
         "details": "Use the clap crate for parsing command-line arguments. Define subcommands including: 'scan' to detect Steam path and scan games (calling functions from Task 11 and related), printing a list of games; 'parse-vdf <path>' to parse a VDF file and output its contents (using Task 13 utilities); 'write-vdf <game_id> <params> <path>' to modify and write launch options, including backup creation (integrating Task 15 and Task 28); 'optimize <game_id>' to apply optimized parameters based on system checks (using Task 27 logic) and print the applied params; 'log-test' to simulate errors and verify logging (from Task 26). Ensure the CLI can be run independently from the Tauri app, compiling as a separate binary or mode in main.rs. Handle errors gracefully with user-friendly messages. Pseudo-code example: use clap::{Parser, Subcommand}; #[derive(Parser)] struct Cli { #[command(subcommand)] command: Commands } #[derive(Subcommand)] enum Commands { Scan, ParseVdf { path: String }, ... } fn main() { let cli = Cli::parse(); match cli.command { Commands::Scan => { let path = detect_steam_path().unwrap(); let games = scan_games(&path); println!(\"{:?}\", games); } ... } } Ensure compatibility with existing Rust codebase and use anyhow for error handling.",
@@ -1736,7 +1746,7 @@
         "updatedAt": "2026-01-11T20:20:20.906Z"
       },
       {
-        "id": 33,
+        "id": "33",
         "title": "Split CLI into Separate Entry Point",
         "description": "Separate the CLI implementation from the main Tauri application by creating a dedicated cli.rs file as the entry point for building a standalone CLI executable named protonbuddy-cli, while maintaining the existing main.rs for the Tauri app and ensuring separate buildability without altering Tauri app build commands.",
         "details": "Start by creating a new file src-tauri/src/cli.rs to serve as the entry point for the CLI. Move all CLI-related code, including the use of the clap crate for argument parsing and subcommand definitions (e.g., 'scan', 'parse-vdf', 'write-vdf', 'optimize') from src-tauri/src/main.rs to cli.rs, ensuring that shared logic remains in lib.rs for reuse between the CLI and Tauri app. Update Cargo.toml to define a new binary target with [[bin]] section: name = 'protonbuddy-cli', path = 'src/cli.rs'. Configure the build process to allow separate compilation of the CLI using 'cargo build --bin protonbuddy-cli --release', producing the protonbuddy-cli executable in target/release. Ensure that the default build (cargo build) and Tauri-specific builds (tauri build) remain unchanged and continue to use main.rs as the entry point for the desktop app. Handle any necessary feature flags or conditional compilation to avoid including Tauri dependencies in the CLI binary, such as using #[cfg(not(feature = 'tauri'))] for CLI-specific code. Verify that the CLI can be built and run independently without pulling in Tauri crates, reducing build time and binary size. Update any relevant documentation or README sections to include instructions for building and using the standalone CLI.",
@@ -1766,9 +1776,10 @@
               1
             ],
             "details": "Move code for subcommands like 'scan', 'parse-vdf', 'write-vdf', and 'optimize' to cli.rs. Remove these from main.rs to separate concerns, ensuring main.rs remains focused on the Tauri app entry point.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": "Compile the project and check that main.rs no longer contains CLI code, while cli.rs includes it and builds successfully.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-13T20:50:59.197Z"
           },
           {
             "id": 3,
@@ -1778,9 +1789,10 @@
               2
             ],
             "details": "Extract common functions such as file scanning, VDF parsing, and optimization logic into lib.rs. Update both main.rs and cli.rs to import and use these shared modules appropriately.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": "Run unit tests on lib.rs functions to ensure they work independently, and verify imports in both entry points.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-13T20:51:48.174Z"
           },
           {
             "id": 4,
@@ -1791,9 +1803,10 @@
               3
             ],
             "details": "Include a [[bin]] section with name = 'protonbuddy-cli' and path = 'src/cli.rs'. Ensure this does not affect the default build or Tauri build configurations.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": "Run 'cargo build --bin protonbuddy-cli' and confirm the executable is generated without impacting other builds.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-13T20:52:12.056Z"
           },
           {
             "id": 5,
@@ -1803,22 +1816,23 @@
               4
             ],
             "details": "Use #[cfg(not(feature = 'tauri'))] to exclude Tauri dependencies from the CLI binary. Test separate compilation with 'cargo build --bin protonbuddy-cli --release', ensure Tauri builds remain unchanged, and add CLI build instructions to README.md.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": "Build and run the CLI executable independently, compare binary size and build time, and test CLI commands against expected outputs.",
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-01-13T21:08:37.447Z"
           }
         ],
-        "updatedAt": "2026-01-13T14:10:42.596Z"
+        "updatedAt": "2026-01-13T21:08:37.447Z"
       },
       {
-        "id": 34,
+        "id": "34",
         "title": "Update Documentation for CLI Separation and Build/Run Instructions",
         "description": "Update AGENTS.md to incorporate details about the CLI changes from Task 33, and revise README.md to include comprehensive instructions for building and running both the Tauri application and the standalone CLI.",
         "details": "Begin by reviewing the changes implemented in Task 33, such as the creation of src-tauri/src/cli.rs as the new entry point for the CLI, the relocation of CLI-related code from main.rs, and the addition of a new [[bin]] section in Cargo.toml for 'protonbuddy-cli'. For AGENTS.md, add a new section or update the existing one titled 'CLI Implementation' to describe the separation of the CLI into a standalone executable, including: the purpose of cli.rs as the dedicated entry point; how shared logic is maintained in lib.rs for reuse; the new build target in Cargo.toml; and any relevant usage examples or differences from the previous integrated CLI. Ensure the language is clear and technical, referencing specific files and crates like clap. Next, for README.md, create or expand a 'Building and Running' section with subsections: 1) Building the Tauri App - explain using 'cargo tauri build' for release builds and note that it remains unchanged; 2) Building the CLI - detail the command 'cargo build --bin protonbuddy-cli --release' to generate the executable in target/release; 3) Running the Tauri App - provide 'cargo tauri dev' for development and instructions for running the built app; 4) Running the CLI - use 'cargo run --bin protonbuddy-cli -- [subcommand]' for development or './target/release/protonbuddy-cli [subcommand]' for the built version, with examples like 'scan' or 'optimize <game_id>'. Include prerequisites like having Rust, Cargo, and Tauri CLI installed, and handle any platform-specific notes (e.g., for Windows, macOS, Linux). Ensure all instructions are accurate, tested, and free of typos, maintaining consistent markdown formatting throughout both files.",
         "testStrategy": "Verify AGENTS.md updates by checking for a dedicated section on CLI changes that accurately describes the separation, new files, and build targets, ensuring it references Task 33 details without errors. For README.md, confirm the new 'Building and Running' section exists with clear, step-by-step instructions for each build and run scenario. Test the instructions practically: execute 'cargo tauri build' and verify the Tauri app builds successfully; run 'cargo build --bin protonbuddy-cli --release' and confirm the protonbuddy-cli executable is created; use 'cargo tauri dev' to launch the Tauri app and ensure it runs without issues; test 'cargo run --bin protonbuddy-cli -- scan' and validate it executes the scan functionality correctly, matching Task 33 behavior. Additionally, lint the markdown files for formatting consistency using tools like markdownlint, and ensure no broken links or outdated information.",
-        "status": "pending",
+        "status": "done",
         "dependencies": [
-          33
+          "33"
         ],
         "priority": "medium",
         "subtasks": [
@@ -1828,8 +1842,10 @@
             "description": "Examine the modifications made in Task 33 to understand the CLI separation.",
             "dependencies": [],
             "details": "Review the creation of src-tauri/src/cli.rs, relocation of CLI code from main.rs, and the new [[bin]] section in Cargo.toml for 'protonbuddy-cli'. Note all relevant file changes and shared logic in lib.rs.",
-            "status": "pending",
-            "testStrategy": "Manually verify that all changes from Task 33 are accurately noted and understood before proceeding."
+            "status": "done",
+            "testStrategy": "Manually verify that all changes from Task 33 are accurately noted and understood before proceeding.",
+            "updatedAt": "2026-01-13T14:16:30.772Z",
+            "parentId": "undefined"
           },
           {
             "id": 2,
@@ -1839,8 +1855,10 @@
               1
             ],
             "details": "Create a section titled 'CLI Implementation' describing cli.rs as the entry point, shared logic in lib.rs, the Cargo.toml build target, and usage examples. Reference files like clap crate and ensure technical clarity.",
-            "status": "pending",
-            "testStrategy": "Check for accurate description of separation, new files, and build targets, ensuring no errors and references to Task 33."
+            "status": "done",
+            "testStrategy": "Check for accurate description of separation, new files, and build targets, ensuring no errors and references to Task 33.",
+            "parentId": "undefined",
+            "updatedAt": "2026-01-13T14:16:43.310Z"
           },
           {
             "id": 3,
@@ -1850,8 +1868,10 @@
               1
             ],
             "details": "Outline subsections: Building the Tauri App with 'cargo tauri build'; Building the CLI with 'cargo build --bin protonbuddy-cli --release'; Running the Tauri App with 'cargo tauri dev'; Running the CLI with examples like 'scan' or 'optimize <game_id>'. Include prerequisites and platform notes.",
-            "status": "pending",
-            "testStrategy": "Review draft for completeness, accuracy, and consistent markdown formatting."
+            "status": "done",
+            "testStrategy": "Review draft for completeness, accuracy, and consistent markdown formatting.",
+            "parentId": "undefined",
+            "updatedAt": "2026-01-13T14:16:49.825Z"
           },
           {
             "id": 4,
@@ -1861,8 +1881,10 @@
               3
             ],
             "details": "Add or expand the 'Building and Running' section with the prepared subsections, ensuring instructions are step-by-step, include prerequisites like Rust and Tauri CLI, and handle platform-specific notes for Windows, macOS, Linux.",
-            "status": "pending",
-            "testStrategy": "Confirm the section exists with clear instructions and test commands manually for accuracy."
+            "status": "done",
+            "testStrategy": "Confirm the section exists with clear instructions and test commands manually for accuracy.",
+            "parentId": "undefined",
+            "updatedAt": "2026-01-13T14:16:50.152Z"
           },
           {
             "id": 5,
@@ -1873,23 +1895,203 @@
               4
             ],
             "details": "Check AGENTS.md for correct CLI details and README.md for comprehensive build/run instructions. Verify markdown formatting, test commands, and ensure no typos. Cross-reference with Task 33 changes.",
-            "status": "pending",
-            "testStrategy": "Manually test building and running instructions on different platforms, and review for consistency and completeness."
+            "status": "done",
+            "testStrategy": "Manually test building and running instructions on different platforms, and review for consistency and completeness.",
+            "parentId": "undefined",
+            "updatedAt": "2026-01-13T14:16:50.645Z"
           }
-        ]
+        ],
+        "updatedAt": "2026-01-13T14:16:50.645Z"
+      },
+      {
+        "id": "35",
+        "title": "Fix VDF Parsing Issues in localconfig.vdf Handling",
+        "description": "Address TrailingTokens errors from the keyvalues_serde crate when parsing certain VDF formats in Steam's localconfig.vdf files, ensuring robust handling of nested structures and trailing data.",
+        "details": "Investigate the root cause of TrailingTokens errors by analyzing sample localconfig.vdf files that trigger the issue, such as those with unexpected trailing tokens after valid key-value pairs or irregular nesting. Update the parsing utilities from Task 13 to include preprocessing steps, such as trimming extraneous whitespace or ignoring non-fatal trailing data, while maintaining compatibility with the keyvalues_serde crate. If necessary, consider upgrading the keyvalues_serde crate to the latest version (check for versions post-2023 that address similar issues) or implement a custom deserializer wrapper that catches and handles TrailingTokens errors gracefully, logging them via the mechanisms from Task 26 without failing the entire parse. Modify the parse_vdf function to return a partial result if possible, ensuring that critical sections like 'UserConfig' are parsed correctly. Integrate changes into affected areas, such as game scanning or launch option modifications from Tasks 15 and 32. Provide pseudo-code example: fn parse_vdf_tolerant<T: DeserializeOwned>(data: &str) -> Result<T> { match from_vdf(data) { Ok(res) => Ok(res), Err(e) if e is TrailingTokens => { let trimmed = trim_trailing(data); from_vdf(&trimmed) }, Err(e) => Err(e), } } Ensure backups are created before any modifications as per Task 15, and test compatibility with various Steam user data directories.",
+        "testStrategy": "Create unit tests using sample localconfig.vdf files that reproduce TrailingTokens errors, verifying that the updated parser successfully deserializes the content without errors and matches expected structs; integration tests via the CLI 'parse-vdf' subcommand from Task 32, running on problematic files and asserting no crashes with correct output; error handling tests simulating malformed inputs to confirm logging occurs without exposing sensitive data; regression tests on previously working VDF files to ensure no breaking changes; diff checks on parsed outputs before and after fixes to confirm accuracy.",
+        "status": "done",
+        "dependencies": [
+          "13",
+          "15",
+          "26",
+          "32"
+        ],
+        "priority": "medium",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Fix keyvalues_serde Parsing Issues",
+            "description": "Resolve TrailingTokens errors in parsing localconfig.vdf files using the keyvalues_serde crate.",
+            "dependencies": [],
+            "details": "Investigate root causes by analyzing sample localconfig.vdf files with trailing tokens or irregular nesting. Update parsing utilities from Task 13 with preprocessing steps like trimming whitespace and ignoring non-fatal data. Consider upgrading the crate or implementing a custom deserializer to handle errors gracefully, using logging from Task 26. Implement a tolerant parse function similar to the provided pseudo-code.\n<info added on 2026-01-13T15:31:50.924Z>\nImplemented tolerant VDF parsing function to handle TrailingTokens errors by trimming whitespace and attempting to parse valid VDF structures, allowing parsing of localconfig.vdf files with trailing data.\n</info added on 2026-01-13T15:31:50.924Z>",
+            "status": "done",
+            "testStrategy": "Unit tests using sample VDF files that trigger errors, verifying successful deserialization and error handling.",
+            "parentId": "undefined",
+            "updatedAt": "2026-01-13T15:31:58.340Z"
+          },
+          {
+            "id": 2,
+            "title": "Implement Launch Parameter Breakdown Logic",
+            "description": "Develop logic to analyze and break down launch parameters from parsed VDF data.",
+            "dependencies": [
+              1
+            ],
+            "details": "Build upon the fixed parsing to create functions that extract and parse launch options from nested structures in localconfig.vdf. Categorize parameters, handle variations in formatting, and provide a structured output for further processing, integrating with game scanning from Tasks 15 and 32.",
+            "status": "done",
+            "testStrategy": "Integration tests to ensure accurate extraction and breakdown of parameters from parsed VDF content.",
+            "parentId": "undefined",
+            "updatedAt": "2026-01-13T21:06:02.632Z"
+          },
+          {
+            "id": 3,
+            "title": "Create Parameter Whitelist System",
+            "description": "Implement a whitelist system for launch parameters based on specific criteria.",
+            "dependencies": [
+              2
+            ],
+            "details": "Design a system that whitelists parameters filtered by Linux distribution, graphics hardware (e.g., AMD, NVIDIA, Intel), and game-specific requirements. Use a configurable database or struct to store criteria, and integrate with the breakdown logic to validate or filter parameters during processing.",
+            "status": "done",
+            "testStrategy": "Tests simulating different distro, graphics, and game scenarios to verify whitelist filtering accuracy.",
+            "parentId": "undefined",
+            "updatedAt": "2026-01-13T21:06:32.409Z"
+          },
+          {
+            "id": 4,
+            "title": "Add Parameter Descriptions and Optimal Configurations",
+            "description": "Incorporate descriptions and optimal setups for whitelisted parameters.",
+            "dependencies": [
+              3
+            ],
+            "details": "For each parameter in the whitelist, add detailed descriptions explaining usage and benefits. Include logic to suggest optimal configurations based on system specs, integrating with the overall VDF handling to provide recommendations during modifications, ensuring backups as per Task 15.",
+            "status": "done",
+            "testStrategy": "Verification tests confirming that descriptions are correctly linked and optimal configurations are suggested appropriately for various inputs.",
+            "parentId": "undefined",
+            "updatedAt": "2026-01-13T21:12:02.159Z"
+          }
+        ],
+        "updatedAt": "2026-01-13T21:12:02.159Z"
+      },
+      {
+        "id": "36",
+        "title": "Rename Struct Fields in models.rs to Snake Case or Add Serde Rename Attributes",
+        "description": "Refactor the PascalCase struct fields Steam, Valve, and Software in models.rs by renaming them to snake_case with corresponding serde rename attributes to align with Rust conventions while preserving VDF serialization and deserialization compatibility.",
+        "details": "Locate the models.rs file (likely in src-tauri/src/models.rs) containing structs for VDF data models, such as those representing nested structures in Steam's localconfig.vdf (e.g., a top-level struct with a 'Software' field containing 'Valve' which contains 'Steam'). Identify fields named Steam, Valve, and Software, which are in PascalCase. Opt for the approach of renaming the fields to snake_case (e.g., change 'Steam' to 'steam', 'Valve' to 'valve', 'Software' to 'software') and add serde attributes like #[serde(rename = \"Steam\")] to ensure keys in VDF files map correctly during serialization/deserialization with keyvalues_serde. Update all references to these fields across the codebase, including in parsing utilities from Task 13, writing functions from Task 15, and any related logic in lib.rs or CLI implementations. If direct renaming without serde is feasible (e.g., if VDF keys can be adjusted), evaluate it but prioritize the serde method to avoid breaking existing file formats. Run cargo fmt to enforce styling and cargo clippy to catch any issues. Ensure changes do not introduce new TrailingTokens errors or affect handling from Task 35. If models.rs includes derive macros for Serialize/Deserialize, verify they remain intact.",
+        "testStrategy": "Create unit tests in the tests/models.rs or equivalent file: provide sample VDF strings with nested 'Software' > 'Valve' > 'Steam' structures, deserialize them using the updated structs, and assert that fields like software.valve.steam contain expected values; for serialization, construct struct instances with populated fields, serialize to VDF, and verify the output string matches the original PascalCase key names. Integration tests: use the CLI 'parse-vdf' subcommand from Task 32 on sample localconfig.vdf files before and after changes, asserting parsed output is identical; test 'write-vdf' by modifying and writing back, confirming no corruption and correct key casing in the output file. Run full test suite with cargo test to ensure no regressions in dependent functionalities; manually inspect for compilation errors and run clippy for lint compliance.",
+        "status": "done",
+        "dependencies": [
+          "13",
+          "15"
+        ],
+        "priority": "medium",
+        "subtasks": [],
+        "updatedAt": "2026-01-13T15:17:19.809Z"
+      },
+      {
+        "id": "37",
+        "title": "Refactor Rust Unit Tests to Integration Tests and Update Fixtures for VDF Parsing",
+        "description": "Move all existing Rust unit tests from src/ modules to the tests/ folder as integration tests, and create or update fixtures including localconfig.vdf for testing parse_launch_options and related VDF parsing functions.",
+        "details": "Identify all unit tests currently located within src/ modules, particularly those related to VDF parsing, writing, and launch options handling from Tasks 13 and 15. Relocate these tests to the tests/ directory, restructuring them as integration tests that exercise the public API of the crates or modules. For each test, adjust the code to use the crate as an external dependency (e.g., use crate_name::function instead of super::function). Create or update test fixtures in a fixtures/ subdirectory within tests/, including a sample localconfig.vdf file that mirrors real Steam VDF structures with nested key-values for launch options, game IDs, and user configurations. Ensure fixtures cover edge cases such as invalid VDF formats, missing sections, and various launch parameter strings. Update test code to load these fixtures using std::fs::read_to_string or similar, and integrate with parsing functions like parse_vdf and write_launch_options. Handle any necessary mocking for paths or environments, building on detection logic from Task 11 if needed. Ensure compatibility with keyvalues-serde crate and Rust 1.80+. Pseudo-code example for an integration test: #[test] fn test_parse_launch_options() { let vdf_data = fs::read_to_string('tests/fixtures/localconfig.vdf').unwrap(); let config: Config = from_vdf(&vdf_data).unwrap(); assert_eq!(config.games[123].launch_options, 'expected_params'); }",
+        "testStrategy": "Run cargo test to verify all relocated integration tests pass without errors, checking coverage for parsing accuracy, error handling, and fixture loading. Use code coverage tools like cargo-tarpaulin to ensure at least 80% coverage on VDF-related functions. Manually inspect test output for correct handling of fixtures, including diff checks on modified VDF files post-write tests. Simulate invalid fixtures to confirm robust error handling. Integrate with CI pipeline to run tests automatically on pull requests, ensuring no regressions in parsing or writing functionality from Tasks 13 and 15.",
+        "status": "done",
+        "dependencies": [
+          "13",
+          "15"
+        ],
+        "priority": "medium",
+        "subtasks": [],
+        "updatedAt": "2026-01-13T15:40:11.323Z"
+      },
+      {
+        "id": "38",
+        "title": "Implement Comprehensive Steam Game Information Gathering",
+        "description": "Develop a Rust module to scan Steam libraries and parse ACF and VDF files for collecting detailed game metadata, launch options, playtime, and other relevant information.",
+        "details": "Build upon existing scanning and parsing functionalities to create a comprehensive game information gathering system. Start by detecting the Steam installation path using the function from Task 11. Extend the game scanning logic from Task 12 to parse additional fields from appmanifest_*.acf files, such as 'name', 'installdir', 'StateFlags', 'BytesToDownload', 'BytesDownloaded', 'UserConfig', and 'InstalledDepots'. Locate and parse the localconfig.vdf file (typically at <steam_path>/userdata/<user_id>/config/localconfig.vdf) using the VDF parsing utilities from Task 13; handle multiple user directories by scanning userdata for config files. From localconfig.vdf, extract per-game data under 'Software' -> 'Valve' -> 'Steam' -> 'apps' -> {appid}, including 'LaunchOptions', 'LastPlayed' (timestamp), 'Playtime' (in seconds), 'CloudPlaytime', and 'Hidden'. For library scanning, integrate parsing of libraryfolders.vdf to identify all library paths, then aggregate game data across them. Define a GameInfo struct with fields like id: u32, name: String, install_dir: PathBuf, launch_options: String, playtime_seconds: u64, last_played: u64, metadata: HashMap<String, String>. Implement a function fn gather_game_info(steam_path: &Path) -> Result<Vec<GameInfo>> that combines all parsing steps. Use keyvalues-serde crate (version 1.0.2 or later) for VDF/ACF parsing, ensuring deserialization into strongly-typed structs for reliability. Incorporate error handling with anyhow (from Task 26) for robust file reading and parsing failures, and use tracing for logging parse events. Research shows best practices include asynchronous file I/O with tokio::fs for performance in large libraries, caching parsed data to avoid repeated reads, and handling VDF edge cases like escaped quotes or multi-byte characters per Valve's format specs (as of 2023). Pseudo-code: fn gather_game_info(steam_path: &Path) -> Result<Vec<GameInfo>> { let libraries = parse_vdf::<LibraryFolders>(steam_path.join(\"steamapps/libraryfolders.vdf\"))?; let mut games = Vec::new(); for lib_path in libraries.paths() { for acf in lib_path.join(\"steamapps\").read_dir()? { if acf.path().extension() == \"acf\" { let manifest: AppManifest = from_vdf(&fs::read_to_string(acf.path())?)?; let appid = manifest.appid; let localconfig = parse_localconfig(steam_path, appid)?; games.push(GameInfo { id: appid, name: manifest.name, launch_options: localconfig.launch_options.unwrap_or_default(), playtime_seconds: localconfig.playtime.unwrap_or(0), ... }); } } } Ok(games) } Ensure compatibility with Steam's latest VDF formats by referencing Valve's developer docs and testing against real-world files.",
+        "testStrategy": "Conduct unit tests for individual components: test ACF parsing with sample appmanifest.acf files to verify extraction of metadata fields; test VDF parsing of localconfig.vdf snippets for launch options and playtime accuracy, including edge cases like missing keys or invalid formats. Integration tests: create a mocked Steam directory structure with sample ACF, VDF, and localconfig files, then verify the gather_game_info function returns correct GameInfo vec, checking for complete data aggregation across multiple libraries. Use criterion for performance benchmarks on large mock libraries (e.g., 100+ games) to ensure <500ms execution. Error handling tests: simulate file not found, corrupted VDF, and permission errors to confirm proper anyhow propagation and logging. Manual validation: run on a real Linux Steam installation (using distro detection from Task 16 if needed) and compare output against Steam client's displayed data for accuracy.",
+        "status": "done",
+        "dependencies": [
+          "11",
+          "12",
+          "13"
+        ],
+        "priority": "medium",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Define GameInfo Struct and Deserialization Models",
+            "description": "Create Rust structs for GameInfo and supporting models for deserializing ACF and VDF data.",
+            "dependencies": [],
+            "details": "Define the GameInfo struct with fields including id: u32, name: String, install_dir: PathBuf, launch_options: String, playtime_seconds: u64, last_played: u64, and metadata: HashMap<String, String>. Additionally, create structs like AppManifest for ACF files with fields such as 'name', 'installdir', 'StateFlags', etc., and LocalConfig for VDF parsing, using serde derives for deserialization compatibility with keyvalues-serde crate version 1.0.2 or later.",
+            "status": "done",
+            "testStrategy": "Unit tests to verify struct serialization and deserialization with sample JSON-like data mimicking VDF/ACF formats, including edge cases like missing fields.",
+            "updatedAt": "2026-01-13T20:15:51.087Z",
+            "parentId": "undefined"
+          },
+          {
+            "id": 2,
+            "title": "Implement Library Folders VDF Parsing",
+            "description": "Parse the libraryfolders.vdf file to identify all Steam library paths.",
+            "dependencies": [
+              1
+            ],
+            "details": "Using the keyvalues-serde crate, implement a function to read and parse libraryfolders.vdf from the Steam path, deserializing into a struct that extracts and returns a vector of library paths. Incorporate error handling with anyhow for file reading failures and use tracing for logging parse events. Reference Valve's VDF format specs for handling nested keys and multi-byte characters.",
+            "status": "done",
+            "testStrategy": "Unit tests with sample libraryfolders.vdf files to ensure correct extraction of paths, including cases with multiple libraries and invalid formats.",
+            "parentId": "undefined",
+            "updatedAt": "2026-01-13T20:16:50.572Z"
+          },
+          {
+            "id": 3,
+            "title": "Implement ACF Manifest File Parsing",
+            "description": "Develop logic to parse appmanifest_*.acf files for game metadata.",
+            "dependencies": [
+              1
+            ],
+            "details": "Extend the scanning logic from Task 12 to read ACF files asynchronously using tokio::fs, deserialize them into AppManifest structs extracting fields like 'name', 'installdir', 'StateFlags', 'BytesToDownload', 'BytesDownloaded', 'UserConfig', and 'InstalledDepots'. Handle parsing errors with anyhow and log details with tracing, ensuring compatibility with Steam's latest ACF formats as of 2023.",
+            "status": "done",
+            "testStrategy": "Unit tests using sample appmanifest.acf files to validate extraction of all specified fields, with error handling for corrupted or incomplete files.",
+            "parentId": "undefined",
+            "updatedAt": "2026-01-13T20:17:07.583Z"
+          },
+          {
+            "id": 4,
+            "title": "Implement LocalConfig VDF Parsing for Per-Game Data",
+            "description": "Locate and parse localconfig.vdf files to extract per-game information.",
+            "dependencies": [
+              1
+            ],
+            "details": "Scan the userdata directory for multiple user subdirectories, locate config/localconfig.vdf for each, and parse using keyvalues-serde to extract data under 'Software' -> 'Valve' -> 'Steam' -> 'apps' -> {appid}, including 'LaunchOptions', 'LastPlayed', 'Playtime', 'CloudPlaytime', and 'Hidden'. Use asynchronous file I/O with tokio::fs, handle multiple users by aggregating data, and manage edge cases like escaped quotes per Valve's specs.",
+            "status": "done",
+            "testStrategy": "Unit tests with sample localconfig.vdf snippets to confirm accurate extraction of per-game fields, including missing keys and multi-user scenarios.",
+            "parentId": "undefined",
+            "updatedAt": "2026-01-13T20:18:03.344Z"
+          },
+          {
+            "id": 5,
+            "title": "Implement gather_game_info Function Integration",
+            "description": "Combine all components into the comprehensive gather_game_info function.",
+            "dependencies": [
+              2,
+              3,
+              4
+            ],
+            "details": "Develop the fn gather_game_info(steam_path: &Path) -> Result<Vec<GameInfo>> by detecting the Steam path from Task 11, parsing libraries from subtask 2, scanning and parsing ACF files across libraries from subtask 3, merging with localconfig data from subtask 4, and populating GameInfo instances. Implement caching for parsed data to optimize repeated calls, use tokio for async operations on large libraries, incorporate robust error handling with anyhow, and logging with tracing. Ensure full compatibility with latest VDF/ACF formats by testing against real-world files.",
+            "status": "done",
+            "testStrategy": "Integration tests simulating a Steam directory structure with mock files to verify the function collects and aggregates all game info correctly, including performance benchmarks for large libraries.",
+            "parentId": "undefined",
+            "updatedAt": "2026-01-13T20:24:18.131Z"
+          }
+        ],
+        "updatedAt": "2026-01-13T20:24:18.131Z"
       }
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-01-13T14:10:42.596Z",
-      "taskCount": 23,
-      "completedCount": 23,
+      "lastModified": "2026-01-13T22:09:06.640Z",
+      "taskCount": 28,
+      "completedCount": 28,
       "tags": [
         "master"
-      ],
-      "created": "2026-01-13T14:11:50.376Z",
-      "description": "Tasks for master context",
-      "updated": "2026-01-13T14:12:14.075Z"
+      ]
     }
   }
 }

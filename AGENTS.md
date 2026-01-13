@@ -50,3 +50,19 @@ These rules govern AI-assisted development of ProtonBuddy, a Tauri-based desktop
 - Respect user permissions and system integration patterns
 - Test on major distributions: Ubuntu, Fedora, Arch
 - Follow FHS (Filesystem Hierarchy Standard) for file operations
+
+## CLI Implementation
+The CLI has been separated into a standalone executable for testing and command-line usage.
+
+- **cli.rs**: Dedicated entry point in src-tauri/src/cli.rs for the CLI, using clap crate for argument parsing.
+- **Shared Logic**: Common functionality is maintained in lib.rs for reuse between the CLI and Tauri app.
+- **Build Target**: New [[bin]] section in Cargo.toml defines 'protonbuddy-cli' with path 'src/cli.rs'.
+- **Usage**: Build with 'cargo build --bin protonbuddy-cli --release --no-default-features' to avoid Tauri dependencies. Examples: 'protonbuddy-cli scan' to list games, 'protonbuddy-cli optimize <game_id>' for parameter suggestions.
+
+This separation allows independent CLI development and reduces build time for CLI-only use cases.
+
+
+## Test data
+
+### Steam config
+You can find the linux Steam configuration file at `src-tauri/tests/fixtures/localconfig.vdf`.

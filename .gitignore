@@ -37,3 +37,5 @@ node_modules/
 #
 *.vdf
 .sisyphus
+
+appmanifest_*

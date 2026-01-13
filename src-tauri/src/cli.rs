@@ -1,7 +1,9 @@
-use clap::{Parser, Subcommand};
-use serde_json::Value;
-use std::path::Path;
 use anyhow::Context;
+use clap::{Parser, Subcommand};
+use protonbuddy_lib::models::Game;
+use serde_json::Value;
+use serde_yaml;
+use std::path::Path;
 
 #[derive(Parser)]
 struct Cli {
@@ -9,13 +11,76 @@ struct Cli {
     command: Commands,
 }
 
+#[derive(clap::ValueEnum, Clone)]
+enum OutputFormat {
+    Table,
+    Json,
+    Yaml,
+}
+
 #[derive(Subcommand)]
 enum Commands {
-    Scan,
-    ParseVdf { path: String },
-    WriteVdf { game_id: String, params: String, path: String },
-    Optimize { game_id: String },
+    Scan {
+        #[arg(value_enum, short = 'f', long = "format", default_value = "table")]
+        format: OutputFormat,
+        #[arg(long)]
+        json: bool,
+        #[arg(long)]
+        yaml: bool,
+    },
+    ParseVdf {
+        path: String,
+    },
+    WriteVdf {
+        game_id: String,
+        params: String,
+        path: String,
+    },
+    Optimize {
+        game_id: String,
+    },
+    ListLaunchOptions,
     LogTest,
+}
+
+fn truncate(s: &str, max: usize) -> String {
+    if s.len() <= max {
+        s.to_string()
+    } else {
+        format!("{}...", &s[..max.saturating_sub(3)])
+    }
+}
+
+fn human_size(size: Option<u64>) -> String {
+    match size {
+        Some(s) => format!("{:.1} GB", s as f64 / 1e9),
+        None => "N/A".to_string(),
+    }
+}
+
+fn human_playtime(minutes: Option<u32>) -> String {
+    match minutes {
+        Some(m) => format!("{}h", m as f64 / 60.0),
+        None => "N/A".to_string(),
+    }
+}
+
+fn print_game_table(games: &[Game]) {
+    if games.is_empty() {
+        println!("No games found.");
+        return;
+    }
+    println!("{:<10} {:<35} {:<35} {:>12} {:>10} {:<30}",
+             "ID", "Name", "Path", "Size", "Playtime", "Launch Options");
+    println!("{:-<10} {:-<35} {:-<35} {:-<12} {:-<10} {:-<30}", "", "", "", "", "", "");
+    for game in games {
+        let name = truncate(&game.name, 35);
+        let path = truncate(&game.path, 35);
+        let opts = game.launch_options.as_deref().unwrap_or("N/A").to_string();
+        let opts_trunc = truncate(&opts, 30);
+        println!("{:<10} {:<35} {:<35} {:>12} {:>10} {:<30}",
+                 &game.id, name, path, human_size(game.size_on_disk), human_playtime(game.playtime_minutes), opts_trunc);
+    }
 }
 
 fn main() -> anyhow::Result<()> {
@@ -25,24 +90,96 @@ fn main() -> anyhow::Result<()> {
 
 fn run_cli(cli: Cli) -> anyhow::Result<()> {
     match cli.command {
-        Commands::Scan => {
+        Commands::Scan { format, json, yaml } => {
             let games = protonbuddy_lib::cli_scan_games().map_err(|e| anyhow::anyhow!(e))?;
-            println!("{:?}", games);
+            let fmt = if json {
+                OutputFormat::Json
+            } else if yaml {
+                OutputFormat::Yaml
+            } else {
+                format
+            };
+            match fmt {
+                OutputFormat::Table => print_game_table(&games),
+                OutputFormat::Json => {
+                    println!("{}", serde_json::to_string_pretty(&games).map_err(|e| anyhow::anyhow!(e))?);
+                }
+                OutputFormat::Yaml => {
+                    println!("{}", serde_yaml::to_string(&games).map_err(|e| anyhow::anyhow!(e))?);
+                }
+            }
         }
         Commands::ParseVdf { path } => {
             let parsed: Value = protonbuddy_lib::config::parse_vdf(&std::path::Path::new(&path))?;
             println!("{:?}", parsed);
         }
-        Commands::WriteVdf { game_id, params, path } => {
+        Commands::WriteVdf {
+            game_id,
+            params,
+            path,
+        } => {
             let game_id_num: u32 = game_id.parse().context("Invalid game ID")?;
-            let mut config: protonbuddy_lib::models::Config = protonbuddy_lib::config::parse_vdf(&Path::new(&path))?;
-            config.games.entry(game_id_num).or_insert_with(|| protonbuddy_lib::models::GameConfig { launch_options: String::new() }).launch_options = params.clone();
+            let mut config: protonbuddy_lib::models::Config =
+                protonbuddy_lib::config::parse_vdf(&Path::new(&path))?;
+            config
+                .games
+                .entry(game_id_num)
+                .or_insert_with(|| protonbuddy_lib::models::GameConfig {
+                    launch_options: String::new(),
+                })
+                .launch_options = params.clone();
             protonbuddy_lib::config::write_vdf(&config, &Path::new(&path))?;
-            println!("Updated launch options for game {}: {}", game_id_num, params);
+            println!(
+                "Updated launch options for game {}: {}",
+                game_id_num, params
+            );
         }
         Commands::Optimize { game_id } => {
-            let result = protonbuddy_lib::cli_optimize_game(game_id).map_err(|e| anyhow::anyhow!(e))?;
+            let result =
+                protonbuddy_lib::cli_optimize_game(game_id).map_err(|e| anyhow::anyhow!(e))?;
             println!("{}", result);
+        }
+        Commands::ListLaunchOptions => {
+            let steam_path = protonbuddy_lib::steam::detect_steam_path();
+
+            let config_files = if let Some(steam_path) = steam_path {
+                protonbuddy_lib::steam::find_localconfig_files(&steam_path)
+                    .map_err(|e| anyhow::anyhow!("Failed to find config files: {}", e))?
+            } else {
+                // Fall back to fixtures
+                println!("No Steam installation found, using test fixtures...");
+                let fixtures_path = std::path::Path::new("tests/fixtures");
+                if fixtures_path.join("localconfig.vdf").exists() {
+                    vec![fixtures_path.join("localconfig.vdf")]
+                } else {
+                    Vec::new()
+                }
+            };
+
+            let mut all_options = std::collections::HashMap::new();
+            for config_file in config_files {
+                match protonbuddy_lib::steam::parse_game_metadata(&config_file) {
+                    Ok(metadata) => {
+                        for (app_id, meta) in metadata {
+                            if let Some(options) = meta.launch_options {
+                                all_options.insert(app_id, options);
+                            }
+                        }
+        }
+                    Err(e) => {
+                        eprintln!("Failed to parse {}: {}", config_file.display(), e);
+                    }
+                }
+            }
+
+            if all_options.is_empty() {
+                println!("No launch options found.");
+            } else {
+                println!("Launch options:");
+                for (app_id, options) in all_options {
+                    println!("  {}: {}", app_id, options);
+                }
+            }
         }
         Commands::LogTest => {
             // Initialize tracing for CLI

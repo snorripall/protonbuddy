@@ -3,11 +3,11 @@ extern crate lazy_static;
 
 pub mod config;
 pub mod models;
-mod optimization;
-mod performance;
-mod steam;
-mod system;
-mod utils;
+pub mod optimization;
+pub mod performance;
+pub mod steam;
+pub mod system;
+pub mod utils;
 
 use anyhow::{Context, Result};
 use tracing::info;
@@ -55,6 +55,14 @@ fn collect_performance_stats(game_id: String, params: String) -> Result<(), Stri
 
 #[cfg(feature = "tauri")]
 #[tauri::command]
+fn get_performance_history(game_id: String) -> Result<Vec<models::PerformanceEntry>, String> {
+    let game_id_num: u32 = game_id.parse().map_err(|_| "Invalid game ID".to_string())?;
+    let conn = performance::init_db().map_err(|e| e.to_string())?;
+    performance::get_performance_history(&conn, game_id_num).map_err(|e| e.to_string())
+}
+
+#[cfg(feature = "tauri")]
+#[tauri::command]
 fn track_performance_changes(game_id: String) -> Result<Vec<String>, String> {
     let game_id_num: u32 = game_id.parse().map_err(|_| "Invalid game ID".to_string())?;
     let conn = performance::init_db().map_err(|e| e.to_string())?;
@@ -92,6 +100,7 @@ pub fn run() -> Result<()> {
             scan_games,
             optimize_game,
             collect_performance_stats,
+            get_performance_history,
             track_performance_changes
         ])
         .run(tauri::generate_context!())
@@ -100,29 +109,22 @@ pub fn run() -> Result<()> {
 }
 
 pub fn cli_scan_games() -> Result<Vec<models::Game>, String> {
-    let steam_path = steam::detect_steam_path().ok_or("Steam path not found".to_string())?;
-    let libraries = steam::parse_library_folders(&steam_path)
-        .map_err(|e| format!("Failed to parse library folders: {}", e))?;
-    let mut games = Vec::new();
-    for lib in libraries {
-        let app_dir = lib.join("steamapps");
-        let entries = std::fs::read_dir(&app_dir)
-            .map_err(|e| format!("Failed to read steamapps dir: {}", e))?;
-        for entry in entries {
-            let entry = entry.map_err(|e| format!("Failed to read entry: {}", e))?;
-            if let Some(ext) = entry.path().extension() {
-                if ext == "acf" {
-                    match steam::parse_app_manifest(&entry.path()) {
-                        Ok(game) => games.push(game),
-                        Err(e) => {
-                            eprintln!("Failed to parse ACF {}: {}", entry.path().display(), e)
-                        }
-                    }
-                }
-            }
+    let steam_path = steam::detect_steam_path();
+
+    if let Some(steam_path) = steam_path {
+        steam::gather_game_info(&steam_path)
+            .map_err(|e| format!("Failed to gather game info: {}", e))
+    } else {
+        // Fall back to fixtures for development/testing
+        println!("No Steam installation found, using test fixtures...");
+        let fixtures_path = std::path::Path::new("tests/fixtures");
+        if fixtures_path.exists() {
+            steam::gather_game_info(fixtures_path)
+                .map_err(|e| format!("Failed to gather game info from fixtures: {}", e))
+        } else {
+            Err("Steam path not found and no test fixtures available".to_string())
         }
     }
-    Ok(games)
 }
 
 pub fn cli_optimize_game(game_id: String) -> Result<String, String> {
