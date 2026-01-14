@@ -41,6 +41,8 @@ pub fn detect_steam_path() -> Option<PathBuf> {
             PathBuf::from(&home).join(".steam/steam"),
             PathBuf::from(&home).join(".local/share/Steam"),
             PathBuf::from(&home).join(".var/app/com.valvesoftware.Steam/data/Steam"),
+            // macOS Steam path
+            PathBuf::from(&home).join("Library/Application Support/Steam"),
         ]);
     }
 
