@@ -27,6 +27,7 @@ lazy_static! {
         m.insert("sles", "sles");
         m.insert("arch", "arch");
         m.insert("manjaro", "manjaro");
+        m.insert("cachyos", "arch");
         m.insert("pop", "pop");
         m.insert("linuxmint", "linuxmint");
         m.insert("zorin", "zorin");
