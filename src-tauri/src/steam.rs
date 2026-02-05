@@ -61,20 +61,27 @@ pub fn parse_library_folders(steam_path: &Path) -> Result<Vec<PathBuf>, Box<dyn 
     }
 
     let content = fs::read_to_string(vdf_path)?;
-    let vdf: serde_json::Value = tolerant_from_str(&content)?;
-    let libraryfolders = vdf.get("libraryfolders").ok_or("No libraryfolders")?;
     let mut paths = Vec::new();
 
-    if let Some(obj) = libraryfolders.as_object() {
-        for (_key, value) in obj {
-            if let Some(path_str) = value.get("path").and_then(|p| p.as_str()) {
-                paths.push(PathBuf::from(path_str));
-            }
+    // Use regex to extract paths from the VDF file
+    let path_re = regex::Regex::new(r#""path"\s*"([^"]+)""#)?;
+    for cap in path_re.captures_iter(&content) {
+        if let Some(path_match) = cap.get(1) {
+            paths.push(PathBuf::from(path_match.as_str()));
         }
     }
 
-    // Always include the main Steam directory
-    paths.push(steam_path.to_path_buf());
+    // Always include the main Steam directory (if not already present)
+    // Use canonical paths to handle symlinks
+    let main_path = steam_path.to_path_buf();
+    let main_canonical = main_path.canonicalize().unwrap_or_else(|_| main_path.clone());
+    let paths_canonical: Vec<PathBuf> = paths.iter()
+        .map(|p| p.canonicalize().unwrap_or_else(|_| p.clone()))
+        .collect();
+    
+    if !paths_canonical.contains(&main_canonical) {
+        paths.push(main_path);
+    }
 
     Ok(paths)
 }
@@ -275,28 +282,33 @@ pub fn parse_launch_options(
 pub fn gather_game_info(steam_path: &Path) -> Result<Vec<Game>, Box<dyn std::error::Error>> {
     let mut games = Vec::new();
 
-    // Collect ACF files - check both steamapps subdirectory and direct files (for fixtures)
-    let mut acf_files = Vec::new();
+    // Get all Steam library folders (main + additional libraries)
+    let library_paths = parse_library_folders(steam_path)?;
 
-    // First check for ACF files directly in the steam_path (fixtures)
-    if let Ok(entries) = std::fs::read_dir(steam_path) {
-        for entry in entries.flatten() {
-            if let Some(ext) = entry.path().extension() {
-                if ext == "acf" {
-                    acf_files.push(entry.path());
-                }
-            }
-        }
-    }
+    // Collect ACF files from all library folders
+    let mut acf_files: Vec<(PathBuf, PathBuf)> = Vec::new(); // (acf_path, library_path)
 
-    // Also check steamapps subdirectory (real Steam installations)
-    let steamapps_path = steam_path.join("steamapps");
-    if steamapps_path.exists() {
-        if let Ok(entries) = std::fs::read_dir(&steamapps_path) {
+    for library_path in &library_paths {
+        // Check for ACF files directly in the library path (fixtures)
+        if let Ok(entries) = std::fs::read_dir(library_path) {
             for entry in entries.flatten() {
                 if let Some(ext) = entry.path().extension() {
                     if ext == "acf" {
-                        acf_files.push(entry.path());
+                        acf_files.push((entry.path(), library_path.clone()));
+                    }
+                }
+            }
+        }
+
+        // Check steamapps subdirectory (real Steam installations)
+        let steamapps_path = library_path.join("steamapps");
+        if steamapps_path.exists() {
+            if let Ok(entries) = std::fs::read_dir(&steamapps_path) {
+                for entry in entries.flatten() {
+                    if let Some(ext) = entry.path().extension() {
+                        if ext == "acf" {
+                            acf_files.push((entry.path(), library_path.clone()));
+                        }
                     }
                 }
             }
@@ -304,18 +316,18 @@ pub fn gather_game_info(steam_path: &Path) -> Result<Vec<Game>, Box<dyn std::err
     }
 
     // Parse ACF files to get basic game info
-    for acf_path in &acf_files {
+    for (acf_path, library_path) in &acf_files {
         match parse_app_manifest(acf_path) {
-            Ok(game) => games.push(game),
+            Ok(mut game) => {
+                // Construct full path using the library where the game is installed
+                let steamapps_path = library_path.join("steamapps");
+                if steamapps_path.exists() {
+                    let full_path = steamapps_path.join("common").join(&game.path);
+                    game.path = full_path.to_string_lossy().to_string();
+                }
+                games.push(game);
+            }
             Err(e) => eprintln!("Failed to parse ACF {}: {}", acf_path.display(), e),
-        }
-    }
-
-    // Construct full paths for games
-    for game in &mut games {
-        if steam_path.join("steamapps").exists() {
-            let full_path = steam_path.join("steamapps").join("common").join(&game.path);
-            game.path = full_path.to_string_lossy().to_string();
         }
     }
 
