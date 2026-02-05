@@ -64,7 +64,7 @@ fn test_parse_launch_options() {
     let result = parse_launch_options(&fixture_path);
     assert!(result.is_ok());
     let options = result.unwrap();
-    assert_eq!(options.get("2379780"), Some(&"mangohug gameperformance %COMMAND% -vulkan".to_string()));
+    assert_eq!(options.get("2379780"), Some(&"mangohud gameperformance %COMMAND% -vulkan".to_string()));
 }
 
 #[test]
@@ -104,11 +104,11 @@ fn test_gather_game_info_unified() {
     assert_eq!(game.state_flags, Some(4));
 
     // VDF enrichment (from localconfig.vdf)
-    assert_eq!(game.launch_options, Some("mangohug gameperformance %COMMAND% -vulkan".to_string()));
+    assert_eq!(game.launch_options, Some("mangohud gameperformance %COMMAND% -vulkan".to_string()));
     assert!(game.playtime_minutes.is_some());
 }
 
-#[cfg(target_os = "darwin")]
+#[cfg(target_os = "macos")]
 #[test]
 fn test_macos_support() {
     assert!(is_macos());
