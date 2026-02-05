@@ -1,4 +1,4 @@
-use crate::models::{Change, PerformanceEntry};
+use crate::models::{Change, Game, PerformanceEntry};
 use anyhow::{Context, Result};
 use rusqlite::Connection;
 use std::path::{Path, PathBuf};
@@ -12,6 +12,8 @@ pub fn init_db() -> Result<Connection, String> {
     let path = get_db_path().map_err(|e| format!("Failed to get DB path: {}", e))?;
     let conn =
         rusqlite::Connection::open(&path).map_err(|e| format!("Failed to open DB: {}", e))?;
+    
+    // Create performances table
     conn.execute(
         "CREATE TABLE IF NOT EXISTS performances (
             game_id INTEGER,
@@ -22,8 +24,127 @@ pub fn init_db() -> Result<Connection, String> {
         )",
         [],
     )
-    .map_err(|e| format!("Failed to create table: {}", e))?;
+    .map_err(|e| format!("Failed to create performances table: {}", e))?;
+    
+    // Create games cache table
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS games_cache (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            path TEXT NOT NULL,
+            size_on_disk INTEGER,
+            playtime_minutes INTEGER,
+            last_played INTEGER,
+            launch_options TEXT,
+            state_flags INTEGER,
+            buildid INTEGER,
+            bytes_downloaded INTEGER,
+            bytes_to_download INTEGER,
+            cached_at INTEGER NOT NULL
+        )",
+        [],
+    )
+    .map_err(|e| format!("Failed to create games_cache table: {}", e))?;
+    
     Ok(conn)
+}
+
+// Cache validity duration in seconds (5 minutes)
+const CACHE_VALIDITY_SECONDS: i64 = 300;
+
+pub fn get_cached_games(conn: &Connection) -> Result<Vec<Game>, String> {
+    let mut stmt = conn.prepare(
+        "SELECT id, name, path, size_on_disk, playtime_minutes, last_played, 
+                launch_options, state_flags, buildid, bytes_downloaded, bytes_to_download 
+         FROM games_cache"
+    ).map_err(|e| format!("Prepare failed: {}", e))?;
+    
+    let rows = stmt
+        .query_map([], |row| {
+            Ok(Game {
+                id: row.get(0)?,
+                name: row.get(1)?,
+                path: row.get(2)?,
+                size_on_disk: row.get(3)?,
+                playtime_minutes: row.get(4)?,
+                last_played: row.get(5)?,
+                launch_options: row.get(6)?,
+                state_flags: row.get(7)?,
+                last_updated: None, // Not cached
+                buildid: row.get(8)?,
+                bytes_downloaded: row.get(9)?,
+                bytes_to_download: row.get(10)?,
+            })
+        })
+        .map_err(|e| format!("Query failed: {}", e))?;
+    
+    let mut games = Vec::new();
+    for row in rows {
+        games.push(row.map_err(|e| format!("Row error: {}", e))?);
+    }
+    Ok(games)
+}
+
+pub fn save_games_cache(conn: &Connection, games: &[Game]) -> Result<(), String> {
+    // Clear existing cache
+    conn.execute("DELETE FROM games_cache", [])
+        .map_err(|e| format!("Failed to clear cache: {}", e))?;
+    
+    let cached_at = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs() as i64;
+    
+    for game in games {
+        conn.execute(
+            "INSERT INTO games_cache 
+             (id, name, path, size_on_disk, playtime_minutes, last_played, 
+              launch_options, state_flags, buildid, bytes_downloaded, bytes_to_download, cached_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            rusqlite::params![
+                game.id,
+                game.name,
+                game.path,
+                game.size_on_disk,
+                game.playtime_minutes,
+                game.last_played,
+                game.launch_options,
+                game.state_flags,
+                game.buildid,
+                game.bytes_downloaded,
+                game.bytes_to_download,
+                cached_at
+            ],
+        ).map_err(|e| format!("Insert failed for game {}: {}", game.id, e))?;
+    }
+    Ok(())
+}
+
+pub fn is_cache_valid(conn: &Connection) -> Result<bool, String> {
+    let cached_at: Option<i64> = conn
+        .query_row(
+            "SELECT MAX(cached_at) FROM games_cache",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(|e| format!("Query failed: {}", e))?;
+    
+    match cached_at {
+        Some(timestamp) => {
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_secs() as i64;
+            Ok((now - timestamp) < CACHE_VALIDITY_SECONDS)
+        }
+        None => Ok(false),
+    }
+}
+
+pub fn clear_games_cache(conn: &Connection) -> Result<(), String> {
+    conn.execute("DELETE FROM games_cache", [])
+        .map_err(|e| format!("Failed to clear cache: {}", e))?;
+    Ok(())
 }
 
 pub fn insert_performance(

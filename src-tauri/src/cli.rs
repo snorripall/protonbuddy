@@ -29,6 +29,8 @@ enum Commands {
         yaml: bool,
         #[arg(long)]
         test_macos: bool,
+        #[arg(long, help = "Force refresh the cache and scan Steam again")]
+        force_refresh: bool,
     },
     ParseVdf {
         path: String,
@@ -92,8 +94,8 @@ fn main() -> anyhow::Result<()> {
 
 fn run_cli(cli: Cli) -> anyhow::Result<()> {
     match cli.command {
-        Commands::Scan { format, json, yaml, test_macos } => {
-            let games = protonbuddy_lib::cli_scan_games().map_err(|e| anyhow::anyhow!(e))?;
+        Commands::Scan { format, json, yaml, test_macos, force_refresh } => {
+            let games = protonbuddy_lib::cli_scan_games_with_cache(force_refresh).map_err(|e| anyhow::anyhow!(e))?;
             let fmt = if json {
                 OutputFormat::Json
             } else if yaml {

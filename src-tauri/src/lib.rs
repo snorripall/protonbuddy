@@ -9,8 +9,8 @@ pub mod steam;
 pub mod system;
 pub mod utils;
 
-use anyhow::{Context, Result};
-use tracing::info;
+#[cfg(feature = "tauri")]
+use anyhow::Result;
 
 #[cfg(feature = "tauri")]
 // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
@@ -21,8 +21,8 @@ fn greet(name: &str) -> String {
 
 #[cfg(feature = "tauri")]
 #[tauri::command]
-fn scan_games() -> Result<Vec<models::Game>, String> {
-    cli_scan_games()
+fn scan_games(force_refresh: bool) -> Result<Vec<models::Game>, String> {
+    cli_scan_games_with_cache(force_refresh)
 }
 
 #[cfg(feature = "tauri")]
@@ -34,6 +34,7 @@ fn optimize_game(game_id: String) -> Result<String, String> {
 #[cfg(feature = "tauri")]
 #[tauri::command]
 fn collect_performance_stats(game_id: String, params: String) -> Result<(), String> {
+    use anyhow::Context;
     let game_id_num: u32 = game_id
         .parse()
         .context("Invalid game ID")
@@ -45,8 +46,7 @@ fn collect_performance_stats(game_id: String, params: String) -> Result<(), Stri
     let conn = performance::init_db().map_err(|e| e.to_string())?;
     let timestamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .context("Time error")
-        .map_err(|e| e.to_string())?
+        .unwrap_or_default()
         .as_secs() as i64;
     performance::insert_performance(&conn, game_id_num, timestamp, fps, &params, "")
         .map_err(|e| e.to_string())?;
@@ -80,6 +80,7 @@ fn track_performance_changes(game_id: String) -> Result<Vec<String>, String> {
 #[cfg(feature = "tauri")]
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() -> Result<()> {
+    use tracing::info;
     // Set up tracing
     let log_path = dirs::data_dir()
         .ok_or_else(|| anyhow::anyhow!("Failed to get data directory"))?
@@ -108,23 +109,61 @@ pub fn run() -> Result<()> {
     Ok(())
 }
 
-pub fn cli_scan_games() -> Result<Vec<models::Game>, String> {
-    let steam_path = steam::detect_steam_path();
+// Stub run function for non-tauri builds (CLI only)
+#[cfg(not(feature = "tauri"))]
+pub fn run() -> anyhow::Result<()> {
+    // This should not be called in CLI mode - the CLI has its own main function
+    Err(anyhow::anyhow!("run() is not available in CLI mode. Use the CLI binary instead."))
+}
 
-    if let Some(steam_path) = steam_path {
+pub fn cli_scan_games() -> Result<Vec<models::Game>, String> {
+    cli_scan_games_with_cache(false)
+}
+
+pub fn cli_scan_games_with_cache(force_refresh: bool) -> Result<Vec<models::Game>, String> {
+    // Initialize database
+    let conn = performance::init_db()?;
+    
+    // Check if we have a valid cache and force_refresh is not set
+    if !force_refresh {
+        match performance::is_cache_valid(&conn) {
+            Ok(true) => {
+                // Return cached games
+                match performance::get_cached_games(&conn) {
+                    Ok(games) if !games.is_empty() => {
+                        eprintln!("Returning {} games from cache", games.len());
+                        return Ok(games);
+                    }
+                    _ => {}
+                }
+            }
+            _ => {}
+        }
+    }
+    
+    // Scan for games
+    let steam_path = steam::detect_steam_path();
+    let games = if let Some(steam_path) = steam_path {
         steam::gather_game_info(&steam_path)
-            .map_err(|e| format!("Failed to gather game info: {}", e))
+            .map_err(|e| format!("Failed to gather game info: {}", e))?
     } else {
         // Fall back to fixtures for development/testing
         println!("No Steam installation found, using test fixtures...");
         let fixtures_path = std::path::Path::new("tests/fixtures");
         if fixtures_path.exists() {
             steam::gather_game_info(fixtures_path)
-                .map_err(|e| format!("Failed to gather game info from fixtures: {}", e))
+                .map_err(|e| format!("Failed to gather game info from fixtures: {}", e))?
         } else {
-            Err("Steam path not found and no test fixtures available".to_string())
+            return Err("Steam path not found and no test fixtures available".to_string());
         }
+    };
+    
+    // Save to cache
+    if let Err(e) = performance::save_games_cache(&conn, &games) {
+        eprintln!("Warning: Failed to save games cache: {}", e);
     }
+    
+    Ok(games)
 }
 
 pub fn cli_optimize_game(game_id: String) -> Result<String, String> {
