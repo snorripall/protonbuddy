@@ -1,10 +1,8 @@
 <script setup>
-import { ref, onMounted, computed } from "vue";
-import { invoke } from "@tauri-apps/api/core";
+import { onMounted, computed } from "vue";
+import { useGamesStore } from "../stores/games";
 
-const rawGames = ref([]);
-const loading = ref(true);
-const error = ref(null);
+const gamesStore = useGamesStore();
 
 const formatSize = (bytes) => {
     if (!bytes) return 'Unknown';
@@ -20,7 +18,7 @@ const formatDate = (timestamp) => {
 };
 
 const games = computed(() => {
-    return rawGames.value.map(game => ({
+    return gamesStore.games.map(game => ({
         id: game.id,
         name: game.name,
         path: game.path,
@@ -32,32 +30,41 @@ const games = computed(() => {
 });
 
 const handleGameSelect = (game) => {
-    // For now, just log the selection. In a real app, this might open game details or launch options
     console.log('Selected game:', game.name);
 };
 
-onMounted(async () => {
-    try {
-        rawGames.value = await invoke('scan_games');
-    } catch (err) {
-        error.value = err.message || 'Unknown error';
-    } finally {
-        loading.value = false;
-    }
+const handleRefresh = () => {
+    gamesStore.refreshGames();
+};
+
+onMounted(() => {
+    gamesStore.loadGames();
 });
 </script>
 
 <template>
     <div class="games-page">
-        <h2>Games</h2>
-        <p>List of all games the app has found from Steam libraries.</p>
+        <div class="header">
+            <div>
+                <h2>Games</h2>
+                <p>List of all games the app has found from Steam libraries.</p>
+            </div>
+            <button 
+                class="refresh-btn" 
+                @click="handleRefresh" 
+                :disabled="gamesStore.loading"
+                aria-label="Refresh games list"
+            >
+                {{ gamesStore.loading ? 'Refreshing...' : 'Refresh' }}
+            </button>
+        </div>
 
-        <div v-if="loading" class="loading-state" aria-live="polite" aria-busy="true">
+        <div v-if="gamesStore.loading && !gamesStore.hasGames" class="loading-state" aria-live="polite" aria-busy="true">
             <p>Loading games...</p>
         </div>
 
-        <div v-else-if="error" class="error-state" role="alert" aria-live="assertive">
-            <p>Error loading games: {{ error }}</p>
+        <div v-else-if="gamesStore.error" class="error-state" role="alert" aria-live="assertive">
+            <p>Error loading games: {{ gamesStore.error }}</p>
         </div>
 
         <div v-else-if="games.length === 0" class="empty-state" role="status" aria-live="polite">
@@ -65,7 +72,17 @@ onMounted(async () => {
         </div>
 
         <div v-else class="cards-grid" role="grid" aria-label="Games list">
-            <div v-for="game in games" :key="game.id" v-memo="[game.id, game.name]" class="game-card" role="gridcell" tabindex="0" :aria-label="`Game: ${game.name}`" @keydown.enter="handleGameSelect(game)" @keydown.space.prevent>
+            <div 
+                v-for="game in games" 
+                :key="game.id" 
+                v-memo="[game.id, game.name]" 
+                class="game-card" 
+                role="gridcell" 
+                tabindex="0" 
+                :aria-label="`Game: ${game.name}`" 
+                @keydown.enter="handleGameSelect(game)" 
+                @keydown.space.prevent
+            >
                 <img src="/placeholder-game.svg" :alt="game.name + ' placeholder'" />
                 <div class="game-info">
                     <h3>{{ game.name }}</h3>
@@ -101,6 +118,42 @@ onMounted(async () => {
     padding: 2rem;
     max-width: 1200px;
     margin: 0 auto;
+}
+
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 1rem;
+
+    h2 {
+        margin: 0 0 0.5rem 0;
+    }
+
+    p {
+        margin: 0;
+        color: #666;
+    }
+}
+
+.refresh-btn {
+    background-color: #2a2a2a;
+    color: white;
+    border: 1px solid #444;
+    padding: 0.5rem 1rem;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 0.9rem;
+    transition: background-color 0.2s;
+
+    &:hover:not(:disabled) {
+        background-color: #3a3a3a;
+    }
+
+    &:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+    }
 }
 
 .loading-state,
@@ -205,6 +258,11 @@ h3 {
 @media (max-width: 768px) {
     .games-page {
         padding: 1rem;
+    }
+
+    .header {
+        flex-direction: column;
+        gap: 1rem;
     }
 
     .cards-grid {
