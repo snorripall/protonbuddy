@@ -1,8 +1,11 @@
 <script setup>
-import { onMounted, computed } from "vue";
-import { useGamesStore } from "../stores/games";
+import { onMounted, ref, computed } from "vue";
+import { invoke } from "@tauri-apps/api/core";
 
-const gamesStore = useGamesStore();
+const games = ref([]);
+const loading = ref(false);
+const error = ref(null);
+const isRefreshing = ref(false);
 
 const formatSize = (bytes) => {
     if (!bytes) return 'Unknown';
@@ -17,28 +20,49 @@ const formatDate = (timestamp) => {
     return date.toLocaleDateString();
 };
 
-const games = computed(() => {
-    return gamesStore.games.map(game => ({
+const formattedGames = computed(() => {
+    return games.value.map(game => ({
         id: game.id,
         name: game.name,
         path: game.path,
         size: game.size_on_disk ? formatSize(game.size_on_disk) : 'Unknown',
         playtime: game.playtime_minutes ? `${game.playtime_minutes} minutes` : 'Not played',
         lastPlayed: game.last_played ? formatDate(game.last_played) : 'Never',
-        launchOptions: game.launch_options || 'None'
+        launchOptions: game.launch_options || 'None',
+        coverUrl: `https://steamcdn-a.akamaihd.net/steam/apps/${game.id}/library_hero.jpg`
     }));
 });
+
+const loadGames = async (forceRefresh = false) => {
+    if (forceRefresh) {
+        isRefreshing.value = true;
+    } else {
+        loading.value = true;
+    }
+    error.value = null;
+    
+    try {
+        const result = await invoke('scan_games', { forceRefresh });
+        games.value = result;
+    } catch (e) {
+        console.error('Failed to load games:', e);
+        error.value = e.message || 'Failed to load games';
+    } finally {
+        loading.value = false;
+        isRefreshing.value = false;
+    }
+};
 
 const handleGameSelect = (game) => {
     console.log('Selected game:', game.name);
 };
 
 const handleRefresh = () => {
-    gamesStore.refreshGames();
+    loadGames(true);
 };
 
 onMounted(() => {
-    gamesStore.loadGames();
+    loadGames(false);
 });
 </script>
 
@@ -47,49 +71,60 @@ onMounted(() => {
         <div class="header">
             <div>
                 <h2>Games</h2>
-                <p>List of all games the app has found from Steam libraries.</p>
+                <p v-if="games.length > 0">Found {{ games.length }} games from Steam libraries.</p>
+                <p v-else>List of all games the app has found from Steam libraries.</p>
             </div>
             <button 
                 class="refresh-btn" 
                 @click="handleRefresh" 
-                :disabled="gamesStore.loading"
+                :disabled="isRefreshing || loading"
                 aria-label="Refresh games list"
             >
-                {{ gamesStore.loading ? 'Refreshing...' : 'Refresh' }}
+                {{ isRefreshing ? 'Refreshing...' : 'Refresh' }}
             </button>
         </div>
 
-        <div v-if="gamesStore.loading && !gamesStore.hasGames" class="loading-state" aria-live="polite" aria-busy="true">
+        <div v-if="loading && games.length === 0" class="loading-state" aria-live="polite" aria-busy="true">
             <p>Loading games...</p>
         </div>
 
-        <div v-else-if="gamesStore.error" class="error-state" role="alert" aria-live="assertive">
-            <p>Error loading games: {{ gamesStore.error }}</p>
+        <div v-else-if="error" class="error-state" role="alert" aria-live="assertive">
+            <p>Error loading games: {{ error }}</p>
         </div>
 
-        <div v-else-if="games.length === 0" class="empty-state" role="status" aria-live="polite">
+        <div v-else-if="formattedGames.length === 0" class="empty-state" role="status" aria-live="polite">
             <p>No games found. Make sure Steam is installed and games are available.</p>
         </div>
 
-        <div v-else class="cards-grid" role="grid" aria-label="Games list">
-            <div 
-                v-for="game in games" 
-                :key="game.id" 
-                v-memo="[game.id, game.name]" 
-                class="game-card" 
-                role="gridcell" 
-                tabindex="0" 
-                :aria-label="`Game: ${game.name}`" 
-                @keydown.enter="handleGameSelect(game)" 
-                @keydown.space.prevent
-            >
-                <img src="/placeholder-game.svg" :alt="game.name + ' placeholder'" />
-                <div class="game-info">
-                    <h3>{{ game.name }}</h3>
-                    <div class="game-details">
-                        <p class="game-id">
-                            <strong>ID:</strong> {{ game.id }}
-                        </p>
+        <div v-else class="games-container">
+            <div v-if="isRefreshing" class="refresh-indicator">
+                <span>Refreshing game list...</span>
+            </div>
+            
+            <div class="cards-grid" role="grid" aria-label="Games list">
+                <div
+                    v-for="game in formattedGames"
+                    :key="game.id"
+                    class="game-card"
+                    role="gridcell"
+                    tabindex="0"
+                    :aria-label="`Game: ${game.name}`"
+                    @keydown.enter="handleGameSelect(game)"
+                >
+                    <div class="game-cover">
+                        <img
+                            :src="game.coverUrl"
+                            :alt="`${game.name} cover`"
+                            loading="lazy"
+                            @error="$event.target.src = '/placeholder-game.png'"
+                        />
+                    </div>
+                    <div class="game-info">
+                        <div class="game-header">
+                            <h3>{{ game.name }}</h3>
+                            <span class="game-id">ID: {{ game.id }}</span>
+                        </div>
+                        <div class="game-details">
                         <p class="game-path">
                             <strong>Path:</strong> {{ game.path.slice(-40) }}...
                         </p>
@@ -102,10 +137,11 @@ onMounted(() => {
                         <p class="game-last-played">
                             <strong>Last Played:</strong> {{ game.lastPlayed }}
                         </p>
-                        <div class="launch-options">
+                        <div v-if="game.launchOptions !== 'None'" class="launch-options">
                             <strong>Launch Options:</strong>
                             <code>{{ game.launchOptions }}</code>
                         </div>
+                    </div>
                     </div>
                 </div>
             </div>
@@ -169,27 +205,52 @@ onMounted(() => {
     color: #e53935;
 }
 
+.refresh-indicator {
+    background-color: #2a2a2a;
+    border: 1px solid #444;
+    padding: 0.5rem 1rem;
+    border-radius: 4px;
+    margin-bottom: 1rem;
+    text-align: center;
+    color: #aaa;
+}
+
+.games-container {
+    margin-top: 1rem;
+}
+
 .cards-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
     gap: 1.5rem;
-    margin-top: 1rem;
 }
 
 .game-card {
     background-color: #1a1a1a;
-    border: 1px solid transparent;
+    border: 1px solid #333;
     border-radius: 8px;
     overflow: hidden;
+    transition: border-color 0.2s, transform 0.2s;
     display: flex;
     flex-direction: column;
-    height: 100%;
+
+    &:hover {
+        border-color: #555;
+        transform: translateY(-2px);
+    }
+}
+
+.game-cover {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    background-color: #0d0d0d;
+    overflow: hidden;
 
     img {
         width: 100%;
-        height: 169px;
+        height: 100%;
         object-fit: cover;
-        background-color: #333;
+        display: block;
     }
 }
 
@@ -198,36 +259,37 @@ onMounted(() => {
     flex: 1;
     display: flex;
     flex-direction: column;
-    color: white;
 }
 
-h3 {
-    margin: 0 0 0.5rem 0;
-    font-size: 1.1rem;
-    color: white;
-}
+.game-header {
+    margin-bottom: 0.75rem;
 
-.game-details {
-    margin-top: 0.5rem;
-    font-size: 0.9rem;
-    flex: 1;
-
-    p {
-        margin: 0.3rem 0;
+    h3 {
+        margin: 0 0 0.25rem 0;
+        font-size: 1.1rem;
         color: white;
+        line-height: 1.3;
+    }
+
+    .game-id {
+        font-size: 0.75rem;
+        color: #666;
     }
 }
 
-.game-id,
-.game-path,
-.game-size,
-.game-playtime,
-.game-last-played {
-    color: #ccc;
+.game-details {
+    font-size: 0.9rem;
+
+    p {
+        margin: 0.3rem 0;
+        color: #ccc;
+    }
 }
 
 .launch-options {
     margin-top: 0.5rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid #333;
 
     strong {
         color: white;
@@ -244,13 +306,12 @@ h3 {
         color: #e0e0e0;
         display: block;
         word-break: break-all;
-        margin-top: 0.25rem;
     }
 }
 
 @media (max-width: 1024px) {
     .cards-grid {
-        grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
         gap: 1rem;
     }
 }
@@ -267,42 +328,10 @@ h3 {
 
     .cards-grid {
         grid-template-columns: 1fr;
-        gap: 1rem;
     }
 
     .game-card {
         max-width: 100%;
-    }
-
-    .game-info {
-        padding: 0.75rem;
-    }
-
-    h3 {
-        font-size: 1rem;
-    }
-
-    .game-details p {
-        font-size: 0.85rem;
-    }
-}
-
-@media (max-width: 480px) {
-    .games-page {
-        padding: 0.75rem;
-    }
-
-    .game-info {
-        padding: 0.5rem;
-    }
-
-    .game-card img {
-        height: 120px;
-    }
-
-    .launch-options code {
-        font-size: 0.75rem;
-        padding: 0.2rem 0.4rem;
     }
 }
 </style>
