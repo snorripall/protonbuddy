@@ -131,57 +131,58 @@ pub fn parse_app_manifest(path: &Path) -> Result<Game, Box<dyn std::error::Error
     let content = fs::read_to_string(path)?;
 
     // Extract key fields using regex since VDF parsing is failing
-    let id = regex::Regex::new(r#""appid"\s*"([^"]*)"#)?
+    // Using (?i) flag for case-insensitive matching to handle different Steam versions
+    let id = regex::Regex::new(r#"(?i)"appid"\s*"([^"]*)"#)?
         .captures(&content)
         .and_then(|cap| cap.get(1))
         .map(|m| m.as_str().to_string())
         .ok_or("No appid found")?;
 
-    let name = regex::Regex::new(r#""name"\s*"([^"]*)"#)?
+    let name = regex::Regex::new(r#"(?i)"name"\s*"([^"]*)"#)?
         .captures(&content)
         .and_then(|cap| cap.get(1))
         .map(|m| m.as_str().to_string())
         .ok_or("No name found")?;
 
-    let path_str = regex::Regex::new(r#""installdir"\s*"([^"]*)"#)?
+    let path_str = regex::Regex::new(r#"(?i)"installdir"\s*"([^"]*)"#)?
         .captures(&content)
         .and_then(|cap| cap.get(1))
         .map(|m| m.as_str().to_string())
         .ok_or("No installdir found")?;
 
     // Extract optional fields
-    let size_on_disk = regex::Regex::new(r#""SizeOnDisk"\s*"(\d+)""#)?
+    let size_on_disk = regex::Regex::new(r#"(?i)"SizeOnDisk"\s*"(\d+)""#)?
         .captures(&content)
         .and_then(|cap| cap.get(1))
         .and_then(|m| m.as_str().parse().ok());
 
-    let state_flags = regex::Regex::new(r#""StateFlags"\s*"(\d+)""#)?
+    let state_flags = regex::Regex::new(r#"(?i)"StateFlags"\s*"(\d+)""#)?
         .captures(&content)
         .and_then(|cap| cap.get(1))
         .and_then(|m| m.as_str().parse().ok());
 
-    let last_updated = regex::Regex::new(r#""LastUpdated"\s*"(\d+)""#)?
+    let last_updated = regex::Regex::new(r#"(?i)"LastUpdated"\s*"(\d+)""#)?
         .captures(&content)
         .and_then(|cap| cap.get(1))
         .and_then(|m| m.as_str().parse().ok());
 
-    let last_played_acf = regex::Regex::new(r#""LastPlayed"\s*"(\d+)""#)?
+    let last_played_acf = regex::Regex::new(r#"(?i)"LastPlayed"\s*"(\d+)""#)?
         .captures(&content)
         .and_then(|cap| cap.get(1))
         .and_then(|m| m.as_str().parse().ok());
 
     // Extract additional ACF fields
-    let buildid = regex::Regex::new(r#""buildid"\s*"(\d+)""#)?
+    let buildid = regex::Regex::new(r#"(?i)"buildid"\s*"(\d+)""#)?
         .captures(&content)
         .and_then(|cap| cap.get(1))
         .and_then(|m| m.as_str().parse().ok());
 
-    let bytes_downloaded = regex::Regex::new(r#""BytesDownloaded"\s*"(\d+)""#)?
+    let bytes_downloaded = regex::Regex::new(r#"(?i)"BytesDownloaded"\s*"(\d+)""#)?
         .captures(&content)
         .and_then(|cap| cap.get(1))
         .and_then(|m| m.as_str().parse().ok());
 
-    let bytes_to_download = regex::Regex::new(r#""BytesToDownload"\s*"(\d+)""#)?
+    let bytes_to_download = regex::Regex::new(r#"(?i)"BytesToDownload"\s*"(\d+)""#)?
         .captures(&content)
         .and_then(|cap| cap.get(1))
         .and_then(|m| m.as_str().parse().ok());

@@ -41,7 +41,7 @@ const loadGames = async () => {
         games.value = result;
     } catch (e) {
         console.error('Failed to load games:', e);
-        error.value = e.message || 'Failed to load games';
+        error.value = (e && e.message) ? e.message : String(e);
     } finally {
         loading.value = false;
     }
