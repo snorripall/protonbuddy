@@ -42,7 +42,8 @@ pub fn get_parameter_descriptions() -> HashMap<&'static str, ParameterInfo> {
     descriptions.insert(
         "PROTON_NO_ESYNC",
         ParameterInfo {
-            description: "Disables esync for compatibility with systems that don't support it".to_string(),
+            description: "Disables esync for compatibility with systems that don't support it"
+                .to_string(),
             optimal_for: vec!["Systems without esync support".to_string()],
             requirements: vec!["Proton".to_string()],
         },
@@ -52,7 +53,10 @@ pub fn get_parameter_descriptions() -> HashMap<&'static str, ParameterInfo> {
         "__GL_SHADER_DISK_CACHE=1",
         ParameterInfo {
             description: "Enables OpenGL shader disk caching to improve loading times".to_string(),
-            optimal_for: vec!["OpenGL games".to_string(), "Games with complex shaders".to_string()],
+            optimal_for: vec![
+                "OpenGL games".to_string(),
+                "Games with complex shaders".to_string(),
+            ],
             requirements: vec!["OpenGL drivers".to_string()],
         },
     );
@@ -91,7 +95,10 @@ pub fn get_optimal_configurations(system_info: &SystemInfo) -> Vec<(&'static str
     }
 
     // General OpenGL optimizations
-    configs.push(("__GL_SHADER_DISK_CACHE", "__GL_SHADER_DISK_CACHE=1 %command%".to_string()));
+    configs.push((
+        "__GL_SHADER_DISK_CACHE",
+        "__GL_SHADER_DISK_CACHE=1 %command%".to_string(),
+    ));
 
     // Vulkan optimizations for AMD GPUs (common in Linux gaming)
     configs.push(("RADV_PERFTEST", "RADV_PERFTEST=all %command%".to_string()));

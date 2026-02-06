@@ -142,28 +142,9 @@ pub fn cli_scan_games() -> Result<Vec<models::Game>, String> {
     cli_scan_games_with_cache(false)
 }
 
-pub fn cli_scan_games_with_cache(force_refresh: bool) -> Result<Vec<models::Game>, String> {
-    // Initialize database
-    let conn = performance::init_db()?;
-
-    // Check if we have a valid cache and force_refresh is not set
-    if !force_refresh {
-        match performance::is_cache_valid(&conn) {
-            Ok(true) => {
-                // Return cached games
-                match performance::get_cached_games(&conn) {
-                    Ok(games) if !games.is_empty() => {
-                        eprintln!("Returning {} games from cache", games.len());
-                        return Ok(games);
-                    }
-                    _ => {}
-                }
-            }
-            _ => {}
-        }
-    }
-
-    // Scan for games
+/// Scan for games without using cache - always returns fresh data
+/// Used by CLI to show current game list
+pub fn cli_scan_games_fresh() -> Result<Vec<models::Game>, String> {
     let steam_path = steam::detect_steam_path();
     let games = if let Some(steam_path) = steam_path {
         steam::gather_game_info(&steam_path)
@@ -180,12 +161,67 @@ pub fn cli_scan_games_with_cache(force_refresh: bool) -> Result<Vec<models::Game
         }
     };
 
-    // Save to cache
-    if let Err(e) = performance::save_games_cache(&conn, &games) {
-        eprintln!("Warning: Failed to save games cache: {}", e);
-    }
+    // Update cache in background for GUI
+    let games_for_cache = games.clone();
+    std::thread::spawn(move || {
+        if let Ok(conn) = performance::init_db() {
+            if let Err(e) = performance::save_games_cache(&conn, &games_for_cache) {
+                eprintln!("Warning: Failed to save games cache: {}", e);
+            }
+        }
+    });
 
     Ok(games)
+}
+
+pub fn cli_scan_games_with_cache(force_refresh: bool) -> Result<Vec<models::Game>, String> {
+    // Always do a fresh scan to get filtered results
+    // Cache is updated in background for other components that might need it
+    let steam_path = steam::detect_steam_path();
+    let games = if let Some(steam_path) = steam_path {
+        steam::gather_game_info(&steam_path)
+            .map_err(|e| format!("Failed to gather game info: {}", e))?
+    } else {
+        // Fall back to fixtures for development/testing
+        println!("No Steam installation found, using test fixtures...");
+        let fixtures_path = std::path::Path::new("tests/fixtures");
+        if fixtures_path.exists() {
+            steam::gather_game_info(fixtures_path)
+                .map_err(|e| format!("Failed to gather game info from fixtures: {}", e))?
+        } else {
+            return Err("Steam path not found and no test fixtures available".to_string());
+        }
+    };
+
+    // Update cache in background for other operations
+    let games_for_cache = games.clone();
+    std::thread::spawn(move || {
+        if let Ok(conn) = performance::init_db() {
+            if let Err(e) = performance::save_games_cache(&conn, &games_for_cache) {
+                eprintln!("Warning: Failed to save games cache: {}", e);
+            }
+        }
+    });
+
+    Ok(games)
+}
+
+fn update_games_cache() -> Result<(), String> {
+    let conn = performance::init_db().map_err(|e| e.to_string())?;
+
+    // Scan for games
+    let steam_path = steam::detect_steam_path();
+    let games = if let Some(steam_path) = steam_path {
+        steam::gather_game_info(&steam_path).map_err(|e| e.to_string())?
+    } else {
+        return Err("Steam path not found".to_string());
+    };
+
+    // Save to cache
+    performance::save_games_cache(&conn, &games).map_err(|e| e.to_string())?;
+    eprintln!("Cache updated with {} games", games.len());
+
+    Ok(())
 }
 
 pub fn cli_optimize_game(game_id: String) -> Result<String, String> {

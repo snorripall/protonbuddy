@@ -54,5 +54,3 @@ pub fn write_vdf<T: serde::Serialize>(data: &T, path: &Path) -> Result<()> {
 
     Ok(())
 }
-
-

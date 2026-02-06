@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-#[derive(serde::Serialize, serde::Deserialize, Debug)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone)]
 pub struct Game {
     pub id: String,
     pub name: String,

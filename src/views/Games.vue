@@ -5,7 +5,6 @@ import { invoke } from "@tauri-apps/api/core";
 const games = ref([]);
 const loading = ref(false);
 const error = ref(null);
-const isRefreshing = ref(false);
 
 const formatSize = (bytes) => {
     if (!bytes) return 'Unknown';
@@ -33,23 +32,18 @@ const formattedGames = computed(() => {
     }));
 });
 
-const loadGames = async (forceRefresh = false) => {
-    if (forceRefresh) {
-        isRefreshing.value = true;
-    } else {
-        loading.value = true;
-    }
+const loadGames = async () => {
+    loading.value = true;
     error.value = null;
-    
+
     try {
-        const result = await invoke('scan_games', { forceRefresh });
+        const result = await invoke('scan_games');
         games.value = result;
     } catch (e) {
         console.error('Failed to load games:', e);
         error.value = e.message || 'Failed to load games';
     } finally {
         loading.value = false;
-        isRefreshing.value = false;
     }
 };
 
@@ -57,12 +51,8 @@ const handleGameSelect = (game) => {
     console.log('Selected game:', game.name);
 };
 
-const handleRefresh = () => {
-    loadGames(true);
-};
-
 onMounted(() => {
-    loadGames(false);
+    loadGames();
 });
 </script>
 
@@ -74,14 +64,6 @@ onMounted(() => {
                 <p v-if="games.length > 0">Found {{ games.length }} games from Steam libraries.</p>
                 <p v-else>List of all games the app has found from Steam libraries.</p>
             </div>
-            <button 
-                class="refresh-btn" 
-                @click="handleRefresh" 
-                :disabled="isRefreshing || loading"
-                aria-label="Refresh games list"
-            >
-                {{ isRefreshing ? 'Refreshing...' : 'Refresh' }}
-            </button>
         </div>
 
         <div v-if="loading && games.length === 0" class="loading-state" aria-live="polite" aria-busy="true">
@@ -97,10 +79,6 @@ onMounted(() => {
         </div>
 
         <div v-else class="games-container">
-            <div v-if="isRefreshing" class="refresh-indicator">
-                <span>Refreshing game list...</span>
-            </div>
-            
             <div class="cards-grid" role="grid" aria-label="Games list">
                 <div
                     v-for="game in formattedGames"
@@ -172,26 +150,6 @@ onMounted(() => {
     }
 }
 
-.refresh-btn {
-    background-color: #2a2a2a;
-    color: white;
-    border: 1px solid #444;
-    padding: 0.5rem 1rem;
-    border-radius: 4px;
-    cursor: pointer;
-    font-size: 0.9rem;
-    transition: background-color 0.2s;
-
-    &:hover:not(:disabled) {
-        background-color: #3a3a3a;
-    }
-
-    &:disabled {
-        opacity: 0.6;
-        cursor: not-allowed;
-    }
-}
-
 .loading-state,
 .error-state,
 .empty-state {
@@ -203,16 +161,6 @@ onMounted(() => {
 
 .error-state {
     color: #e53935;
-}
-
-.refresh-indicator {
-    background-color: #2a2a2a;
-    border: 1px solid #444;
-    padding: 0.5rem 1rem;
-    border-radius: 4px;
-    margin-bottom: 1rem;
-    text-align: center;
-    color: #aaa;
 }
 
 .games-container {

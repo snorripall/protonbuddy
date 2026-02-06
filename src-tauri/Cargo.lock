@@ -2357,6 +2357,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "new-vdf-parser"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f496cfe7d3c04fb88bd80599e5ff7d57d955bc3aa9a4ff803f72310468d5ed6e"
+dependencies = [
+ "rayon",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "new_debug_unreachable"
 version = "1.0.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3061,6 +3072,7 @@ dependencies = [
  "dirs 5.0.1",
  "keyvalues-serde",
  "lazy_static",
+ "new-vdf-parser",
  "regex",
  "rusqlite",
  "serde",

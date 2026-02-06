@@ -12,7 +12,7 @@ pub fn init_db() -> Result<Connection, String> {
     let path = get_db_path().map_err(|e| format!("Failed to get DB path: {}", e))?;
     let conn =
         rusqlite::Connection::open(&path).map_err(|e| format!("Failed to open DB: {}", e))?;
-    
+
     // Create performances table
     conn.execute(
         "CREATE TABLE IF NOT EXISTS performances (
@@ -25,8 +25,8 @@ pub fn init_db() -> Result<Connection, String> {
         [],
     )
     .map_err(|e| format!("Failed to create performances table: {}", e))?;
-    
-    // Create games cache table
+
+    // Create games cache table with is_installed flag
     conn.execute(
         "CREATE TABLE IF NOT EXISTS games_cache (
             id TEXT PRIMARY KEY,
@@ -40,12 +40,30 @@ pub fn init_db() -> Result<Connection, String> {
             buildid INTEGER,
             bytes_downloaded INTEGER,
             bytes_to_download INTEGER,
+            is_installed INTEGER NOT NULL DEFAULT 1,
             cached_at INTEGER NOT NULL
         )",
         [],
     )
     .map_err(|e| format!("Failed to create games_cache table: {}", e))?;
-    
+
+    // Migration: Add is_installed column if it doesn't exist (for existing databases)
+    let column_exists: i32 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM pragma_table_info('games_cache') WHERE name='is_installed'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap_or(0);
+
+    if column_exists == 0 {
+        conn.execute(
+            "ALTER TABLE games_cache ADD COLUMN is_installed INTEGER NOT NULL DEFAULT 1",
+            [],
+        )
+        .map_err(|e| format!("Failed to add is_installed column: {}", e))?;
+    }
+
     Ok(conn)
 }
 
@@ -53,12 +71,27 @@ pub fn init_db() -> Result<Connection, String> {
 const CACHE_VALIDITY_SECONDS: i64 = 300;
 
 pub fn get_cached_games(conn: &Connection) -> Result<Vec<Game>, String> {
-    let mut stmt = conn.prepare(
-        "SELECT id, name, path, size_on_disk, playtime_minutes, last_played, 
-                launch_options, state_flags, buildid, bytes_downloaded, bytes_to_download 
+    get_cached_games_filtered(conn, true)
+}
+
+pub fn get_cached_games_filtered(
+    conn: &Connection,
+    installed_only: bool,
+) -> Result<Vec<Game>, String> {
+    let sql = if installed_only {
+        "SELECT id, name, path, size_on_disk, playtime_minutes, last_played,
+                launch_options, state_flags, buildid, bytes_downloaded, bytes_to_download
+         FROM games_cache WHERE is_installed = 1"
+    } else {
+        "SELECT id, name, path, size_on_disk, playtime_minutes, last_played,
+                launch_options, state_flags, buildid, bytes_downloaded, bytes_to_download
          FROM games_cache"
-    ).map_err(|e| format!("Prepare failed: {}", e))?;
-    
+    };
+
+    let mut stmt = conn
+        .prepare(sql)
+        .map_err(|e| format!("Prepare failed: {}", e))?;
+
     let rows = stmt
         .query_map([], |row| {
             Ok(Game {
@@ -70,14 +103,14 @@ pub fn get_cached_games(conn: &Connection) -> Result<Vec<Game>, String> {
                 last_played: row.get(5)?,
                 launch_options: row.get(6)?,
                 state_flags: row.get(7)?,
-                last_updated: None, // Not cached
+                last_updated: None,
                 buildid: row.get(8)?,
                 bytes_downloaded: row.get(9)?,
                 bytes_to_download: row.get(10)?,
             })
         })
         .map_err(|e| format!("Query failed: {}", e))?;
-    
+
     let mut games = Vec::new();
     for row in rows {
         games.push(row.map_err(|e| format!("Row error: {}", e))?);
@@ -86,21 +119,38 @@ pub fn get_cached_games(conn: &Connection) -> Result<Vec<Game>, String> {
 }
 
 pub fn save_games_cache(conn: &Connection, games: &[Game]) -> Result<(), String> {
-    // Clear existing cache
-    conn.execute("DELETE FROM games_cache", [])
-        .map_err(|e| format!("Failed to clear cache: {}", e))?;
-    
     let cached_at = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
         .as_secs() as i64;
-    
+
+    // Get list of currently installed game IDs
+    let installed_ids: std::collections::HashSet<String> =
+        games.iter().map(|g| g.id.clone()).collect();
+
+    // Mark all games as uninstalled first
+    conn.execute("UPDATE games_cache SET is_installed = 0", [])
+        .map_err(|e| format!("Failed to mark games as uninstalled: {}", e))?;
+
+    // Update or insert currently installed games
     for game in games {
         conn.execute(
             "INSERT INTO games_cache 
              (id, name, path, size_on_disk, playtime_minutes, last_played, 
-              launch_options, state_flags, buildid, bytes_downloaded, bytes_to_download, cached_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+              launch_options, state_flags, buildid, bytes_downloaded, bytes_to_download, is_installed, cached_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+             ON CONFLICT(id) DO UPDATE SET
+             name = excluded.name,
+             path = excluded.path,
+             size_on_disk = excluded.size_on_disk,
+             playtime_minutes = excluded.playtime_minutes,
+             last_played = excluded.last_played,
+             state_flags = excluded.state_flags,
+             buildid = excluded.buildid,
+             bytes_downloaded = excluded.bytes_downloaded,
+             bytes_to_download = excluded.bytes_to_download,
+             is_installed = 1,
+             cached_at = excluded.cached_at",
             rusqlite::params![
                 game.id,
                 game.name,
@@ -115,20 +165,19 @@ pub fn save_games_cache(conn: &Connection, games: &[Game]) -> Result<(), String>
                 game.bytes_to_download,
                 cached_at
             ],
-        ).map_err(|e| format!("Insert failed for game {}: {}", game.id, e))?;
+        )
+        .map_err(|e| format!("Insert/Update failed for game {}: {}", game.id, e))?;
     }
     Ok(())
 }
 
 pub fn is_cache_valid(conn: &Connection) -> Result<bool, String> {
     let cached_at: Option<i64> = conn
-        .query_row(
-            "SELECT MAX(cached_at) FROM games_cache",
-            [],
-            |row| row.get(0),
-        )
+        .query_row("SELECT MAX(cached_at) FROM games_cache", [], |row| {
+            row.get(0)
+        })
         .map_err(|e| format!("Query failed: {}", e))?;
-    
+
     match cached_at {
         Some(timestamp) => {
             let now = std::time::SystemTime::now()

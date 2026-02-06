@@ -74,16 +74,28 @@ fn print_game_table(games: &[Game]) {
         println!("No games found.");
         return;
     }
-    println!("{:<10} {:<35} {:<35} {:>12} {:>10} {:<30}",
-             "ID", "Name", "Path", "Size", "Playtime", "Launch Options");
-    println!("{:-<10} {:-<35} {:-<35} {:-<12} {:-<10} {:-<30}", "", "", "", "", "", "");
+    println!(
+        "{:<10} {:<35} {:<35} {:>12} {:>10} {:<30}",
+        "ID", "Name", "Path", "Size", "Playtime", "Launch Options"
+    );
+    println!(
+        "{:-<10} {:-<35} {:-<35} {:-<12} {:-<10} {:-<30}",
+        "", "", "", "", "", ""
+    );
     for game in games {
         let name = truncate(&game.name, 35);
         let path = truncate(&game.path, 35);
         let opts = game.launch_options.as_deref().unwrap_or("N/A").to_string();
         let opts_trunc = truncate(&opts, 30);
-        println!("{:<10} {:<35} {:<35} {:>12} {:>10} {:<30}",
-                 &game.id, name, path, human_size(game.size_on_disk), human_playtime(game.playtime_minutes), opts_trunc);
+        println!(
+            "{:<10} {:<35} {:<35} {:>12} {:>10} {:<30}",
+            &game.id,
+            name,
+            path,
+            human_size(game.size_on_disk),
+            human_playtime(game.playtime_minutes),
+            opts_trunc
+        );
     }
 }
 
@@ -94,8 +106,19 @@ fn main() -> anyhow::Result<()> {
 
 fn run_cli(cli: Cli) -> anyhow::Result<()> {
     match cli.command {
-        Commands::Scan { format, json, yaml, test_macos, force_refresh } => {
-            let games = protonbuddy_lib::cli_scan_games_with_cache(force_refresh).map_err(|e| anyhow::anyhow!(e))?;
+        Commands::Scan {
+            format,
+            json,
+            yaml,
+            test_macos,
+            force_refresh,
+        } => {
+            // CLI always does a fresh scan to show current data (unless explicitly using cache)
+            let games = if force_refresh {
+                protonbuddy_lib::cli_scan_games_with_cache(true).map_err(|e| anyhow::anyhow!(e))?
+            } else {
+                protonbuddy_lib::cli_scan_games_fresh().map_err(|e| anyhow::anyhow!(e))?
+            };
             let fmt = if json {
                 OutputFormat::Json
             } else if yaml {
@@ -106,26 +129,38 @@ fn run_cli(cli: Cli) -> anyhow::Result<()> {
             match fmt {
                 OutputFormat::Table => print_game_table(&games),
                 OutputFormat::Json => {
-                    println!("{}", serde_json::to_string_pretty(&games).map_err(|e| anyhow::anyhow!(e))?);
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&games).map_err(|e| anyhow::anyhow!(e))?
+                    );
                 }
                 OutputFormat::Yaml => {
-                    println!("{}", serde_yaml::to_string(&games).map_err(|e| anyhow::anyhow!(e))?);
+                    println!(
+                        "{}",
+                        serde_yaml::to_string(&games).map_err(|e| anyhow::anyhow!(e))?
+                    );
                 }
             }
             if test_macos {
                 println!("\n=== macOS Test Scan (TESTING ONLY) ===");
                 match protonbuddy_lib::test_macos_scan_games() {
-                    Ok(macos_games) => {
-                        match fmt {
-                            OutputFormat::Table => print_game_table(&macos_games),
-                            OutputFormat::Json => {
-                                println!("{}", serde_json::to_string_pretty(&macos_games).map_err(|e| anyhow::anyhow!(e))?);
-                            }
-                            OutputFormat::Yaml => {
-                                println!("{}", serde_yaml::to_string(&macos_games).map_err(|e| anyhow::anyhow!(e))?);
-                            }
+                    Ok(macos_games) => match fmt {
+                        OutputFormat::Table => print_game_table(&macos_games),
+                        OutputFormat::Json => {
+                            println!(
+                                "{}",
+                                serde_json::to_string_pretty(&macos_games)
+                                    .map_err(|e| anyhow::anyhow!(e))?
+                            );
                         }
-                    }
+                        OutputFormat::Yaml => {
+                            println!(
+                                "{}",
+                                serde_yaml::to_string(&macos_games)
+                                    .map_err(|e| anyhow::anyhow!(e))?
+                            );
+                        }
+                    },
                     Err(e) => {
                         println!("macOS test scan failed: {}", e);
                     }

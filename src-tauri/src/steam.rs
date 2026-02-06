@@ -1,4 +1,5 @@
 use crate::models::Game;
+use new_vdf_parser::appinfo_vdf_parser::open_appinfo_vdf;
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -31,8 +32,6 @@ fn tolerant_from_str<T: serde::de::DeserializeOwned>(s: &str) -> Result<T, keyva
     }
 }
 
-
-
 pub fn detect_steam_path() -> Option<PathBuf> {
     let mut candidates = Vec::new();
 
@@ -53,7 +52,9 @@ pub fn detect_steam_path() -> Option<PathBuf> {
         .find(|path| path.exists() && path.join("steamapps").exists())
 }
 
-pub fn parse_library_folders(steam_path: &Path) -> Result<Vec<PathBuf>, Box<dyn std::error::Error>> {
+pub fn parse_library_folders(
+    steam_path: &Path,
+) -> Result<Vec<PathBuf>, Box<dyn std::error::Error>> {
     let vdf_path = steam_path.join("steamapps/libraryfolders.vdf");
     if !vdf_path.exists() {
         // If no libraryfolders.vdf, just return the main Steam directory
@@ -74,16 +75,56 @@ pub fn parse_library_folders(steam_path: &Path) -> Result<Vec<PathBuf>, Box<dyn 
     // Always include the main Steam directory (if not already present)
     // Use canonical paths to handle symlinks
     let main_path = steam_path.to_path_buf();
-    let main_canonical = main_path.canonicalize().unwrap_or_else(|_| main_path.clone());
-    let paths_canonical: Vec<PathBuf> = paths.iter()
+    let main_canonical = main_path
+        .canonicalize()
+        .unwrap_or_else(|_| main_path.clone());
+    let paths_canonical: Vec<PathBuf> = paths
+        .iter()
         .map(|p| p.canonicalize().unwrap_or_else(|_| p.clone()))
         .collect();
-    
+
     if !paths_canonical.contains(&main_canonical) {
         paths.push(main_path);
     }
 
     Ok(paths)
+}
+
+/// Reads appinfo.vdf and returns a map of app IDs to their types
+/// App types: "game", "dlc", "tool", "software", "video", etc.
+pub fn get_app_types(
+    steam_path: &Path,
+) -> Result<HashMap<String, String>, Box<dyn std::error::Error>> {
+    let appinfo_path = steam_path.join("appcache/appinfo.vdf");
+    if !appinfo_path.exists() {
+        return Ok(HashMap::new());
+    }
+
+    let appinfo_data = open_appinfo_vdf(&appinfo_path, Some(false));
+    let mut app_types = HashMap::new();
+
+    if let Some(entries) = appinfo_data.get("entries").and_then(|v| v.as_array()) {
+        for entry in entries {
+            if let Some(appid) = entry.get("appid").and_then(|v| v.as_u64()) {
+                let appid_str = appid.to_string();
+
+                if let Some(common) = entry.get("common").and_then(|v| v.as_object()) {
+                    if let Some(app_type) = common.get("type").and_then(|v| v.as_str()) {
+                        app_types.insert(appid_str, app_type.to_string());
+                    }
+                }
+            }
+        }
+    }
+
+    Ok(app_types)
+}
+
+/// Checks if an app type represents a game
+/// Valid game types: "game", "demo", "beta"
+/// Non-game types: "tool", "dlc", "software", "video", "hardware"
+pub fn is_game_type(app_type: &str) -> bool {
+    matches!(app_type.to_lowercase().as_str(), "game" | "demo" | "beta")
 }
 
 pub fn parse_app_manifest(path: &Path) -> Result<Game, Box<dyn std::error::Error>> {
@@ -152,7 +193,7 @@ pub fn parse_app_manifest(path: &Path) -> Result<Game, Box<dyn std::error::Error
         size_on_disk,
         state_flags,
         last_updated,
-        launch_options: None, // Will be filled from localconfig.vdf
+        launch_options: None,   // Will be filled from localconfig.vdf
         playtime_minutes: None, // Will be filled from localconfig.vdf
         last_played: last_played_acf,
         buildid,
@@ -160,8 +201,6 @@ pub fn parse_app_manifest(path: &Path) -> Result<Game, Box<dyn std::error::Error
         bytes_to_download,
     })
 }
-
-
 
 pub fn find_localconfig_files(
     steam_path: &Path,
@@ -229,7 +268,8 @@ pub fn parse_game_metadata(
                     let apps_section = &content[apps_block_start..end_pos];
 
                     // Now parse individual app blocks within the apps section
-                    let app_re = regex::Regex::new(r#""(\d+)"\s*\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}"#)?;
+                    let app_re =
+                        regex::Regex::new(r#""(\d+)"\s*\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}"#)?;
                     for cap in app_re.captures_iter(apps_section) {
                         let app_id = cap.get(1).unwrap().as_str();
                         let app_block = cap.get(2).unwrap().as_str();
@@ -241,20 +281,31 @@ pub fn parse_game_metadata(
                         };
 
                         // Extract launch options
-                        if let Some(options_cap) = regex::Regex::new(r#""LaunchOptions"\s*"([^"]*)"#)?.captures(app_block) {
-                            metadata.launch_options = Some(options_cap.get(1).unwrap().as_str().to_string());
+                        if let Some(options_cap) =
+                            regex::Regex::new(r#""LaunchOptions"\s*"([^"]*)"#)?.captures(app_block)
+                        {
+                            metadata.launch_options =
+                                Some(options_cap.get(1).unwrap().as_str().to_string());
                         }
 
                         // Extract playtime (convert from seconds to minutes)
-                        if let Some(playtime_cap) = regex::Regex::new(r#""Playtime"\s*"(\d+)""#)?.captures(app_block) {
-                            if let Ok(seconds) = playtime_cap.get(1).unwrap().as_str().parse::<u32>() {
+                        if let Some(playtime_cap) =
+                            regex::Regex::new(r#""Playtime"\s*"(\d+)""#)?.captures(app_block)
+                        {
+                            if let Ok(seconds) =
+                                playtime_cap.get(1).unwrap().as_str().parse::<u32>()
+                            {
                                 metadata.playtime_minutes = Some(seconds / 60);
                             }
                         }
 
                         // Extract last played timestamp
-                        if let Some(last_played_cap) = regex::Regex::new(r#""LastPlayed"\s*"(\d+)""#)?.captures(app_block) {
-                            if let Ok(timestamp) = last_played_cap.get(1).unwrap().as_str().parse::<i64>() {
+                        if let Some(last_played_cap) =
+                            regex::Regex::new(r#""LastPlayed"\s*"(\d+)""#)?.captures(app_block)
+                        {
+                            if let Ok(timestamp) =
+                                last_played_cap.get(1).unwrap().as_str().parse::<i64>()
+                            {
                                 metadata.last_played = Some(timestamp);
                             }
                         }
@@ -274,7 +325,8 @@ pub fn parse_launch_options(
     config_file: &Path,
 ) -> Result<std::collections::HashMap<String, String>, Box<dyn std::error::Error>> {
     let metadata = parse_game_metadata(config_file)?;
-    Ok(metadata.into_iter()
+    Ok(metadata
+        .into_iter()
         .filter_map(|(id, meta)| meta.launch_options.map(|opts| (id, opts)))
         .collect())
 }
@@ -315,10 +367,20 @@ pub fn gather_game_info(steam_path: &Path) -> Result<Vec<Game>, Box<dyn std::err
         }
     }
 
+    // Get app types from appinfo.vdf to filter games from tools
+    let app_types = get_app_types(steam_path).unwrap_or_default();
+
     // Parse ACF files to get basic game info
     for (acf_path, library_path) in &acf_files {
         match parse_app_manifest(acf_path) {
             Ok(mut game) => {
+                // Filter by app type from appinfo.vdf
+                if let Some(app_type) = app_types.get(&game.id) {
+                    if !is_game_type(app_type) {
+                        continue;
+                    }
+                }
+
                 // Construct full path using the library where the game is installed
                 let steamapps_path = library_path.join("steamapps");
                 if steamapps_path.exists() {
@@ -359,9 +421,21 @@ pub fn gather_game_info(steam_path: &Path) -> Result<Vec<Game>, Box<dyn std::err
                     }
                 }
             }
-            Err(e) => eprintln!("Failed to parse config file {}: {}", config_file.display(), e),
+            Err(e) => eprintln!(
+                "Failed to parse config file {}: {}",
+                config_file.display(),
+                e
+            ),
         }
     }
+
+    // Sort games by last_played (most recent first), then by name
+    games.sort_by(|a, b| match (b.last_played, a.last_played) {
+        (Some(b_time), Some(a_time)) => b_time.cmp(&a_time),
+        (Some(_), None) => std::cmp::Ordering::Less,
+        (None, Some(_)) => std::cmp::Ordering::Greater,
+        (None, None) => a.name.cmp(&b.name),
+    });
 
     Ok(games)
 }
