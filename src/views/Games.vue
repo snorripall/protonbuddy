@@ -1,7 +1,9 @@
 <script setup>
 import { onMounted, ref, computed } from "vue";
+import { useRouter } from "vue-router";
 import { invoke } from "@tauri-apps/api/core";
 
+const router = useRouter();
 const games = ref([]);
 const loading = ref(false);
 const error = ref(null);
@@ -27,7 +29,8 @@ const formattedGames = computed(() => {
         size: game.size_on_disk ? formatSize(game.size_on_disk) : 'Unknown',
         playtime: game.playtime_minutes ? `${game.playtime_minutes} minutes` : 'Not played',
         lastPlayed: game.last_played ? formatDate(game.last_played) : 'Never',
-        launchOptions: game.launch_options || 'None',
+        launchOptions: game.launch_options || '',
+        isOptimized: game.launch_options && game.launch_options.trim() !== '',
         coverUrl: `https://steamcdn-a.akamaihd.net/steam/apps/${game.id}/library_hero.jpg`
     }));
 });
@@ -47,8 +50,8 @@ const loadGames = async () => {
     }
 };
 
-const handleGameSelect = (game) => {
-    console.log('Selected game:', game.name);
+const handleEdit = (game) => {
+    router.push(`/games/${game.id}/edit`);
 };
 
 onMounted(() => {
@@ -87,9 +90,14 @@ onMounted(() => {
                     role="gridcell"
                     tabindex="0"
                     :aria-label="`Game: ${game.name}`"
-                    @keydown.enter="handleGameSelect(game)"
                 >
                     <div class="game-cover">
+                        <span 
+                            class="status-badge" 
+                            :class="{ optimized: game.isOptimized }"
+                        >
+                            {{ game.isOptimized ? 'Optimized' : 'Unoptimized' }}
+                        </span>
                         <img
                             :src="game.coverUrl"
                             :alt="`${game.name} cover`"
@@ -97,29 +105,14 @@ onMounted(() => {
                             @error="$event.target.src = '/placeholder-game.png'"
                         />
                     </div>
-                    <div class="game-info">
-                        <div class="game-header">
-                            <h3>{{ game.name }}</h3>
-                            <span class="game-id">ID: {{ game.id }}</span>
-                        </div>
-                        <div class="game-details">
-                        <p class="game-path">
-                            <strong>Path:</strong> {{ game.path.slice(-40) }}...
-                        </p>
-                        <p class="game-size">
-                            <strong>Size:</strong> {{ game.size }}
-                        </p>
-                        <p class="game-playtime">
-                            <strong>Playtime:</strong> {{ game.playtime }}
-                        </p>
-                        <p class="game-last-played">
-                            <strong>Last Played:</strong> {{ game.lastPlayed }}
-                        </p>
-                        <div v-if="game.launchOptions !== 'None'" class="launch-options">
-                            <strong>Launch Options:</strong>
-                            <code>{{ game.launchOptions }}</code>
-                        </div>
-                    </div>
+                    <div class="game-info-row">
+                        <h3>{{ game.name }}</h3>
+                        <button 
+                            class="edit-btn" 
+                            @click="handleEdit(game)"
+                        >
+                            Edit
+                        </button>
                     </div>
                 </div>
             </div>
@@ -128,6 +121,8 @@ onMounted(() => {
 </template>
 
 <style lang="scss" scoped>
+@use 'sass:color';
+
 .games-page {
     padding: 2rem;
     max-width: 1200px;
@@ -193,6 +188,7 @@ onMounted(() => {
     aspect-ratio: 16 / 9;
     background-color: #0d0d0d;
     overflow: hidden;
+    position: relative;
 
     img {
         width: 100%;
@@ -202,58 +198,55 @@ onMounted(() => {
     }
 }
 
-.game-info {
-    padding: 1rem;
-    flex: 1;
-    display: flex;
-    flex-direction: column;
+.status-badge {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    padding: 6px 12px;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    z-index: 1;
+    background-color: #666;
+    color: white;
+
+    &.optimized {
+        background-color: $secondary-color;
+    }
 }
 
-.game-header {
-    margin-bottom: 0.75rem;
+.game-info-row {
+    padding: 1rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
 
     h3 {
-        margin: 0 0 0.25rem 0;
+        margin: 0;
         font-size: 1.1rem;
         color: white;
         line-height: 1.3;
-    }
-
-    .game-id {
-        font-size: 0.75rem;
-        color: #666;
+        flex: 1;
     }
 }
 
-.game-details {
+.edit-btn {
+    background: $primary-color;
+    border: none;
+    color: white;
+    padding: 0.5rem 1.25rem;
+    border-radius: 6px;
+    cursor: pointer;
     font-size: 0.9rem;
+    font-weight: 500;
+    transition: background 0.2s;
+    white-space: nowrap;
 
-    p {
-        margin: 0.3rem 0;
-        color: #ccc;
-    }
-}
-
-.launch-options {
-    margin-top: 0.5rem;
-    padding-top: 0.5rem;
-    border-top: 1px solid #333;
-
-    strong {
-        color: white;
-        display: block;
-        margin-bottom: 0.25rem;
-    }
-
-    code {
-        background-color: #333;
-        padding: 0.3rem 0.5rem;
-        border-radius: 4px;
-        font-family: monospace;
-        font-size: 0.8em;
-        color: #e0e0e0;
-        display: block;
-        word-break: break-all;
+    &:hover {
+        background: color.adjust($primary-color, $lightness: 10%);
     }
 }
 
