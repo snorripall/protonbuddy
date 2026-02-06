@@ -1,4 +1,6 @@
-use crate::models::{Change, Game, PerformanceEntry};
+use crate::models::{
+    Change, EnvVarEntry, Game, GameConfiguration, GameConfigurationToggles, PerformanceEntry,
+};
 use anyhow::{Context, Result};
 use rusqlite::Connection;
 use std::path::{Path, PathBuf};
@@ -63,6 +65,21 @@ pub fn init_db() -> Result<Connection, String> {
         )
         .map_err(|e| format!("Failed to add is_installed column: {}", e))?;
     }
+
+    // Create game_configurations table for structured config persistence
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS game_configurations (
+            game_id TEXT PRIMARY KEY,
+            toggles_json TEXT NOT NULL,
+            custom_env_vars_json TEXT NOT NULL,
+            custom_wrappers_json TEXT NOT NULL,
+            custom_args_json TEXT NOT NULL,
+            launch_options TEXT NOT NULL,
+            updated_at INTEGER NOT NULL
+        )",
+        [],
+    )
+    .map_err(|e| format!("Failed to create game_configurations table: {}", e))?;
 
     Ok(conn)
 }
@@ -268,6 +285,116 @@ pub fn parse_mangohud_fps(log_content: &str) -> Option<f64> {
     None
 }
 
+pub fn save_game_configuration(
+    conn: &Connection,
+    config: &GameConfiguration,
+) -> Result<(), String> {
+    let toggles_json = serde_json::to_string(&config.toggles)
+        .map_err(|e| format!("Failed to serialize toggles: {}", e))?;
+    let env_vars_json = serde_json::to_string(&config.custom_env_vars)
+        .map_err(|e| format!("Failed to serialize env vars: {}", e))?;
+    let wrappers_json = serde_json::to_string(&config.custom_wrappers)
+        .map_err(|e| format!("Failed to serialize wrappers: {}", e))?;
+    let args_json = serde_json::to_string(&config.custom_args)
+        .map_err(|e| format!("Failed to serialize args: {}", e))?;
+
+    conn.execute(
+        "INSERT INTO game_configurations 
+         (game_id, toggles_json, custom_env_vars_json, custom_wrappers_json, custom_args_json, launch_options, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(game_id) DO UPDATE SET
+         toggles_json = excluded.toggles_json,
+         custom_env_vars_json = excluded.custom_env_vars_json,
+         custom_wrappers_json = excluded.custom_wrappers_json,
+         custom_args_json = excluded.custom_args_json,
+         launch_options = excluded.launch_options,
+         updated_at = excluded.updated_at",
+        rusqlite::params![
+            config.game_id,
+            toggles_json,
+            env_vars_json,
+            wrappers_json,
+            args_json,
+            config.launch_options,
+            config.updated_at
+        ],
+    )
+    .map_err(|e| format!("Failed to save game configuration: {}", e))?;
+
+    Ok(())
+}
+
+pub fn load_game_configuration(
+    conn: &Connection,
+    game_id: &str,
+) -> Result<Option<GameConfiguration>, String> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT game_id, toggles_json, custom_env_vars_json, custom_wrappers_json, 
+                    custom_args_json, launch_options, updated_at 
+             FROM game_configurations WHERE game_id = ?",
+        )
+        .map_err(|e| format!("Prepare failed: {}", e))?;
+
+    let result = stmt
+        .query_row([game_id], |row| {
+            let toggles_json: String = row.get(1)?;
+            let env_vars_json: String = row.get(2)?;
+            let wrappers_json: String = row.get(3)?;
+            let args_json: String = row.get(4)?;
+
+            let toggles: GameConfigurationToggles =
+                serde_json::from_str(&toggles_json).map_err(|e| {
+                    rusqlite::Error::FromSqlConversionFailure(
+                        1,
+                        rusqlite::types::Type::Text,
+                        Box::new(e),
+                    )
+                })?;
+            let custom_env_vars: Vec<EnvVarEntry> =
+                serde_json::from_str(&env_vars_json).map_err(|e| {
+                    rusqlite::Error::FromSqlConversionFailure(
+                        2,
+                        rusqlite::types::Type::Text,
+                        Box::new(e),
+                    )
+                })?;
+            let custom_wrappers: Vec<String> =
+                serde_json::from_str(&wrappers_json).map_err(|e| {
+                    rusqlite::Error::FromSqlConversionFailure(
+                        3,
+                        rusqlite::types::Type::Text,
+                        Box::new(e),
+                    )
+                })?;
+            let custom_args: Vec<String> = serde_json::from_str(&args_json).map_err(|e| {
+                rusqlite::Error::FromSqlConversionFailure(
+                    4,
+                    rusqlite::types::Type::Text,
+                    Box::new(e),
+                )
+            })?;
+
+            Ok(GameConfiguration {
+                game_id: row.get(0)?,
+                toggles,
+                custom_env_vars,
+                custom_wrappers,
+                custom_args,
+                launch_options: row.get(5)?,
+                updated_at: row.get(6)?,
+            })
+        })
+        .map(Some)
+        .or_else(|e| match e {
+            rusqlite::Error::QueryReturnedNoRows => Ok(None),
+            _ => Err(e),
+        })
+        .map_err(|e| format!("Query failed: {}", e))?;
+
+    Ok(result)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -295,5 +422,80 @@ mod tests {
         fs::write(&log_path, "fps: 45.0").unwrap();
         let content = read_mangohud_log(&log_path).unwrap();
         assert_eq!(content, "fps: 45.0");
+    }
+
+    #[test]
+    fn test_save_and_load_game_configuration() {
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
+        conn.execute(
+            "CREATE TABLE game_configurations (
+                game_id TEXT PRIMARY KEY,
+                toggles_json TEXT NOT NULL,
+                custom_env_vars_json TEXT NOT NULL,
+                custom_wrappers_json TEXT NOT NULL,
+                custom_args_json TEXT NOT NULL,
+                launch_options TEXT NOT NULL,
+                updated_at INTEGER NOT NULL
+            )",
+            [],
+        )
+        .unwrap();
+
+        let config = GameConfiguration {
+            game_id: "12345".to_string(),
+            toggles: GameConfigurationToggles {
+                game_mode: true,
+                async_compute: false,
+                disable_esync: true,
+                force_vulkan: false,
+                force_opengl: false,
+                nvidia_api: true,
+            },
+            custom_env_vars: vec![EnvVarEntry {
+                key: "CUSTOM_VAR".to_string(),
+                value: "test".to_string(),
+            }],
+            custom_wrappers: vec!["mangohud".to_string()],
+            custom_args: vec!["--fullscreen".to_string()],
+            launch_options: "CUSTOM_VAR=test mangohud gamemoderun %command% --fullscreen"
+                .to_string(),
+            updated_at: 1234567890,
+        };
+
+        save_game_configuration(&conn, &config).unwrap();
+
+        let loaded = load_game_configuration(&conn, "12345").unwrap();
+        assert!(loaded.is_some());
+        let loaded = loaded.unwrap();
+        assert_eq!(loaded.game_id, "12345");
+        assert!(loaded.toggles.game_mode);
+        assert!(loaded.toggles.disable_esync);
+        assert!(!loaded.toggles.async_compute);
+        assert_eq!(loaded.custom_env_vars.len(), 1);
+        assert_eq!(loaded.custom_env_vars[0].key, "CUSTOM_VAR");
+        assert_eq!(loaded.custom_wrappers[0], "mangohud");
+        assert_eq!(loaded.custom_args[0], "--fullscreen");
+    }
+
+    #[test]
+    fn test_load_nonexistent_configuration() {
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
+
+        conn.execute(
+            "CREATE TABLE game_configurations (
+                game_id TEXT PRIMARY KEY,
+                toggles_json TEXT NOT NULL,
+                custom_env_vars_json TEXT NOT NULL,
+                custom_wrappers_json TEXT NOT NULL,
+                custom_args_json TEXT NOT NULL,
+                launch_options TEXT NOT NULL,
+                updated_at INTEGER NOT NULL
+            )",
+            [],
+        )
+        .unwrap();
+
+        let loaded = load_game_configuration(&conn, "99999").unwrap();
+        assert!(loaded.is_none());
     }
 }

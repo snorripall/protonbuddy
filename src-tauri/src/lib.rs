@@ -79,7 +79,78 @@ fn track_performance_changes(game_id: String) -> Result<Vec<String>, String> {
 
 #[cfg(feature = "tauri")]
 #[tauri::command]
+fn save_game_configuration(
+    game_id: String,
+    toggles: models::GameConfigurationToggles,
+    custom_env_vars: Vec<models::EnvVarEntry>,
+    custom_wrappers: Vec<String>,
+    custom_args: Vec<String>,
+    launch_options: String,
+) -> Result<(), String> {
+    let conn = performance::init_db().map_err(|e| e.to_string())?;
+
+    let config = models::GameConfiguration {
+        game_id: game_id.clone(),
+        toggles,
+        custom_env_vars,
+        custom_wrappers,
+        custom_args,
+        launch_options: launch_options.clone(),
+        updated_at: std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs() as i64,
+    };
+
+    performance::save_game_configuration(&conn, &config).map_err(|e| e.to_string())?;
+
+    save_launch_options_to_vdf(game_id, launch_options)
+}
+
+#[cfg(feature = "tauri")]
+#[tauri::command]
+fn load_game_configuration(game_id: String) -> Result<Option<models::GameConfiguration>, String> {
+    let conn = performance::init_db().map_err(|e| e.to_string())?;
+    performance::load_game_configuration(&conn, &game_id).map_err(|e| e.to_string())
+}
+
+#[cfg(feature = "tauri")]
+#[tauri::command]
+fn check_launch_options_conflict(
+    game_id: String,
+    current_steam_options: String,
+) -> Result<models::LaunchOptionsConflict, String> {
+    let conn = performance::init_db().map_err(|e| e.to_string())?;
+
+    let saved_config =
+        performance::load_game_configuration(&conn, &game_id).map_err(|e| e.to_string())?;
+
+    match saved_config {
+        Some(config) => {
+            let saved_options = config.launch_options;
+            let has_conflict = saved_options != current_steam_options;
+
+            Ok(models::LaunchOptionsConflict {
+                has_conflict,
+                saved_options,
+                steam_options: current_steam_options,
+            })
+        }
+        None => Ok(models::LaunchOptionsConflict {
+            has_conflict: false,
+            saved_options: String::new(),
+            steam_options: current_steam_options,
+        }),
+    }
+}
+
+#[cfg(feature = "tauri")]
+#[tauri::command]
 fn save_launch_options(game_id: String, launch_options: String) -> Result<(), String> {
+    save_launch_options_to_vdf(game_id, launch_options)
+}
+
+fn save_launch_options_to_vdf(game_id: String, launch_options: String) -> Result<(), String> {
     use std::fs;
 
     let steam_path =
@@ -301,7 +372,10 @@ pub fn run() -> Result<()> {
             collect_performance_stats,
             get_performance_history,
             track_performance_changes,
-            save_launch_options
+            save_launch_options,
+            save_game_configuration,
+            load_game_configuration,
+            check_launch_options_conflict
         ])
         .run(tauri::generate_context!())
         .map_err(|e| anyhow::anyhow!("Tauri error: {}", e))?;

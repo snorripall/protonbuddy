@@ -69,6 +69,41 @@ pub struct Config {
     pub games: HashMap<u32, GameConfig>,
 }
 
+// Structured game configuration for UI state persistence
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Default)]
+pub struct GameConfigurationToggles {
+    pub game_mode: bool,
+    pub async_compute: bool,
+    pub disable_esync: bool,
+    pub force_vulkan: bool,
+    pub force_opengl: bool,
+    pub nvidia_api: bool,
+}
+
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone)]
+pub struct EnvVarEntry {
+    pub key: String,
+    pub value: String,
+}
+
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone)]
+pub struct GameConfiguration {
+    pub game_id: String,
+    pub toggles: GameConfigurationToggles,
+    pub custom_env_vars: Vec<EnvVarEntry>,
+    pub custom_wrappers: Vec<String>,
+    pub custom_args: Vec<String>,
+    pub launch_options: String,
+    pub updated_at: i64,
+}
+
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone)]
+pub struct LaunchOptionsConflict {
+    pub has_conflict: bool,
+    pub saved_options: String,
+    pub steam_options: String,
+}
+
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct SteamAppConfig {
     #[serde(rename = "LaunchOptions")]
