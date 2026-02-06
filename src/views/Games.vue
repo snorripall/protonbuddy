@@ -37,7 +37,7 @@ const loadGames = async () => {
     error.value = null;
 
     try {
-        const result = await invoke('scan_games');
+        const result = await invoke('scan_games', { forceRefresh: false });
         games.value = result;
     } catch (e) {
         console.error('Failed to load games:', e);
