@@ -81,6 +81,25 @@ fn track_performance_changes(game_id: String) -> Result<Vec<String>, String> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() -> Result<()> {
     use tracing::info;
+
+    // Wayland/GDK workarounds for Linux
+    // Fixes "Error 71 (Protocol error) dispatching to Wayland display"
+    #[cfg(target_os = "linux")]
+    {
+        // Disable DMA-BUF renderer to fix WebKitGTK issues with NVIDIA and some Wayland compositors
+        if std::env::var("WEBKIT_DISABLE_DMABUF_RENDERER").is_err() {
+            std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+        }
+        // Disable compositing mode for additional stability
+        if std::env::var("WEBKIT_DISABLE_COMPOSITING_MODE").is_err() {
+            std::env::set_var("WEBKIT_DISABLE_COMPOSITING_MODE", "1");
+        }
+        // NVIDIA-specific: disable explicit sync to prevent crashes
+        if std::env::var("__NV_DISABLE_EXPLICIT_SYNC").is_err() {
+            std::env::set_var("__NV_DISABLE_EXPLICIT_SYNC", "1");
+        }
+    }
+
     // Set up tracing
     let log_path = dirs::data_dir()
         .ok_or_else(|| anyhow::anyhow!("Failed to get data directory"))?
@@ -96,6 +115,7 @@ pub fn run() -> Result<()> {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_store::Builder::new().build())
+        .plugin(tauri_plugin_http::init())
         .invoke_handler(tauri::generate_handler![
             greet,
             scan_games,
@@ -113,7 +133,9 @@ pub fn run() -> Result<()> {
 #[cfg(not(feature = "tauri"))]
 pub fn run() -> anyhow::Result<()> {
     // This should not be called in CLI mode - the CLI has its own main function
-    Err(anyhow::anyhow!("run() is not available in CLI mode. Use the CLI binary instead."))
+    Err(anyhow::anyhow!(
+        "run() is not available in CLI mode. Use the CLI binary instead."
+    ))
 }
 
 pub fn cli_scan_games() -> Result<Vec<models::Game>, String> {
@@ -123,7 +145,7 @@ pub fn cli_scan_games() -> Result<Vec<models::Game>, String> {
 pub fn cli_scan_games_with_cache(force_refresh: bool) -> Result<Vec<models::Game>, String> {
     // Initialize database
     let conn = performance::init_db()?;
-    
+
     // Check if we have a valid cache and force_refresh is not set
     if !force_refresh {
         match performance::is_cache_valid(&conn) {
@@ -140,7 +162,7 @@ pub fn cli_scan_games_with_cache(force_refresh: bool) -> Result<Vec<models::Game
             _ => {}
         }
     }
-    
+
     // Scan for games
     let steam_path = steam::detect_steam_path();
     let games = if let Some(steam_path) = steam_path {
@@ -157,12 +179,12 @@ pub fn cli_scan_games_with_cache(force_refresh: bool) -> Result<Vec<models::Game
             return Err("Steam path not found and no test fixtures available".to_string());
         }
     };
-    
+
     // Save to cache
     if let Err(e) = performance::save_games_cache(&conn, &games) {
         eprintln!("Warning: Failed to save games cache: {}", e);
     }
-    
+
     Ok(games)
 }
 
@@ -171,6 +193,5 @@ pub fn cli_optimize_game(game_id: String) -> Result<String, String> {
 }
 
 pub fn test_macos_scan_games() -> Result<Vec<models::Game>, String> {
-    steam::test_gather_macos_games()
-        .map_err(|e| format!("macOS test scan failed: {}", e))
+    steam::test_gather_macos_games().map_err(|e| format!("macOS test scan failed: {}", e))
 }
