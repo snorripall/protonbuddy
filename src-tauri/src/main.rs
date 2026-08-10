@@ -1,5 +1,7 @@
 #![cfg(feature = "gpui-app")]
 
+mod ui;
+
 fn main() {
-    println!("ProtonBuddy GPUI app placeholder");
+    ui::spike::run();
 }
