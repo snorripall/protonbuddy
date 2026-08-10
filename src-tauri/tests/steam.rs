@@ -8,14 +8,18 @@ fn test_detect_steam_path_standard() {
     let temp_home = TempDir::new().unwrap();
     let steam_path = temp_home.path().join(".local/share/Steam");
     fs::create_dir_all(steam_path.join("steamapps")).unwrap();
-    env::set_var("HOME", temp_home.path());
+    unsafe {
+        env::set_var("HOME", temp_home.path());
+    }
     let result = detect_steam_path();
     assert_eq!(result, Some(steam_path));
 }
 
 #[test]
 fn test_detect_steam_path_no_home() {
-    env::remove_var("HOME");
+    unsafe {
+        env::remove_var("HOME");
+    }
     let result = detect_steam_path();
     assert_eq!(result, None);
 }
@@ -23,7 +27,9 @@ fn test_detect_steam_path_no_home() {
 #[test]
 fn test_detect_steam_path_none_exist() {
     let temp_home = TempDir::new().unwrap();
-    env::set_var("HOME", temp_home.path());
+    unsafe {
+        env::set_var("HOME", temp_home.path());
+    }
     let result = detect_steam_path();
     assert_eq!(result, None);
 }
@@ -34,12 +40,12 @@ fn test_detect_steam_path_partial() {
     // Create steam path but no steamapps
     let steam_path = temp_home.path().join(".steam/steam");
     fs::create_dir_all(&steam_path).unwrap();
-    env::set_var("HOME", temp_home.path());
+    unsafe {
+        env::set_var("HOME", temp_home.path());
+    }
     let result = detect_steam_path();
     assert_eq!(result, None);
 }
-
-
 
 #[test]
 fn test_find_localconfig_files() {
@@ -64,7 +70,10 @@ fn test_parse_launch_options() {
     let result = parse_launch_options(&fixture_path);
     assert!(result.is_ok());
     let options = result.unwrap();
-    assert_eq!(options.get("2379780"), Some(&"mangohud gameperformance %COMMAND% -vulkan".to_string()));
+    assert_eq!(
+        options.get("2379780"),
+        Some(&"mangohud gameperformance %COMMAND% -vulkan".to_string())
+    );
 }
 
 #[test]
@@ -104,7 +113,10 @@ fn test_gather_game_info_unified() {
     assert_eq!(game.state_flags, Some(4));
 
     // VDF enrichment (from localconfig.vdf)
-    assert_eq!(game.launch_options, Some("mangohud gameperformance %COMMAND% -vulkan".to_string()));
+    assert_eq!(
+        game.launch_options,
+        Some("mangohud gameperformance %COMMAND% -vulkan".to_string())
+    );
     assert!(game.playtime_minutes.is_some());
 }
 

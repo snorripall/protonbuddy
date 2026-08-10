@@ -1,6 +1,6 @@
-use protonbuddy_lib::models::{InstallConfigStore, SteamConfig, SteamApps, SteamAppConfig};
-use keyvalues_serde::to_string as vdf_to_string;
 use keyvalues_serde::from_str as vdf_from_str;
+use keyvalues_serde::to_string as vdf_to_string;
+use protonbuddy_lib::models::{InstallConfigStore, SteamAppConfig, SteamApps, SteamConfig};
 
 #[test]
 fn test_deserialize_install_config_store() {
@@ -36,17 +36,18 @@ fn test_deserialize_install_config_store() {
 #[test]
 fn test_serialize_install_config_store() {
     let mut apps = std::collections::HashMap::new();
-    apps.insert("123".to_string(), SteamAppConfig {
-        launch_options: Some("some options".to_string()),
-    });
+    apps.insert(
+        "123".to_string(),
+        SteamAppConfig {
+            launch_options: Some("some options".to_string()),
+        },
+    );
 
     let config_store = InstallConfigStore {
         software: protonbuddy_lib::models::Software {
             valve: protonbuddy_lib::models::Valve {
                 steam: SteamConfig {
-                    apps: SteamApps {
-                        apps,
-                    },
+                    apps: SteamApps { apps },
                 },
             },
         },

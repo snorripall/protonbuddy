@@ -337,15 +337,21 @@ pub fn run() -> Result<()> {
     {
         // Disable DMA-BUF renderer to fix WebKitGTK issues with NVIDIA and some Wayland compositors
         if std::env::var("WEBKIT_DISABLE_DMABUF_RENDERER").is_err() {
-            std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+            unsafe {
+                std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+            }
         }
         // Disable compositing mode for additional stability
         if std::env::var("WEBKIT_DISABLE_COMPOSITING_MODE").is_err() {
-            std::env::set_var("WEBKIT_DISABLE_COMPOSITING_MODE", "1");
+            unsafe {
+                std::env::set_var("WEBKIT_DISABLE_COMPOSITING_MODE", "1");
+            }
         }
         // NVIDIA-specific: disable explicit sync to prevent crashes
         if std::env::var("__NV_DISABLE_EXPLICIT_SYNC").is_err() {
-            std::env::set_var("__NV_DISABLE_EXPLICIT_SYNC", "1");
+            unsafe {
+                std::env::set_var("__NV_DISABLE_EXPLICIT_SYNC", "1");
+            }
         }
     }
 
