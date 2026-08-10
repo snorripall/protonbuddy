@@ -1,0 +1,21 @@
+"UserLocalConfigStore"
+{
+	"Software"
+	{
+		"Valve"
+		{
+			"Steam"
+			{
+				"apps"
+				{
+					"2379780"
+					{
+						"LaunchOptions"	"mangohud gameperformance %COMMAND% -vulkan"
+						"Playtime"	"3600"
+						"LastPlayed"	"1750000000"
+					}
+				}
+			}
+		}
+	}
+}
