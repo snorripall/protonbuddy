@@ -1,6 +1,7 @@
 #[macro_use]
 extern crate lazy_static;
 
+pub mod commands;
 pub mod config;
 pub mod models;
 pub mod optimization;
