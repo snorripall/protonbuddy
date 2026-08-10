@@ -1,37 +1,30 @@
 [package]
 name = "protonbuddy"
 version = "0.1.0"
-description = "A Tauri App"
+description = "A GPUI desktop app for Linux gaming optimization"
 authors = ["you"]
 edition = "2024"
 default-run = "protonbuddy"
 
 [[bin]]
+name = "protonbuddy"
+path = "src/main.rs"
+
+[[bin]]
 name = "protonbuddy-cli"
 path = "src/cli.rs"
 
-
-# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
-
 [lib]
-# The `_lib` suffix may seem redundant but it is necessary
-# to make the lib name unique and wouldn't conflict with the bin name.
-# This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
 name = "protonbuddy_lib"
-crate-type = ["staticlib", "cdylib", "rlib"]
-
-[build-dependencies]
-tauri-build = { version = "2", features = [], optional = true }
+crate-type = ["rlib"]
 
 [features]
-default = ["tauri"]
-tauri = ["dep:tauri", "dep:tauri-plugin-opener", "dep:tauri-plugin-store", "dep:tauri-plugin-http", "dep:tauri-build"]
+default = ["gpui-app"]
+gpui-app = ["dep:gpui", "dep:gpui-component"]
 
 [dependencies]
-tauri = { version = "2", features = [], optional = true }
-tauri-plugin-opener = { version = "2", optional = true }
-tauri-plugin-store = { version = "2", optional = true }
-tauri-plugin-http = { version = "2", optional = true }
+gpui = { version = "0.2.2", optional = true }
+gpui-component = { version = "0.5.1", optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 keyvalues-serde = "0.2"
