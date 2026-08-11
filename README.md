@@ -1,44 +1,36 @@
 # ProtonBuddy
 
-A Tauri-based desktop application for Linux gaming optimization with Vue.js frontend.
+A native GPUI desktop application for Linux gaming optimization, written in Rust.
 
 ## Prerequisites
 
-- Rust and Cargo installed
-- Tauri CLI: `cargo install tauri-cli`
-- Node.js and npm for frontend (if building with frontend)
+- Rust and Cargo installed (stable toolchain, pinned via `rust-toolchain.toml`)
+- Linux system dependencies for GPUI (Vulkan, Wayland/X11, fonts):
+  - Arch/CachyOS: `sudo pacman -S vulkan-icd-loader wayland libxcb libxkbcommon fontconfig freetype2`
+  - Ubuntu/Debian: `sudo apt install libvulkan1 libwayland-dev libxcb1-dev libxkbcommon-dev libfontconfig-dev libfreetype-dev`
+  - Fedora: `sudo dnf install vulkan-loader wayland-devel libxcb-devel libxkbcommon-devel fontconfig-devel freetype-devel`
 
 ## Building and Running
 
-### Building the Tauri App
-
-To build the desktop application:
+### Running the GPUI App
 
 ```bash
-cargo tauri build
+cd src-tauri && cargo run --bin protonbuddy
 ```
 
-This creates a release build in src-tauri/target/release/bundle/.
+This opens the native window (1000x700, titled "Proton Buddy") with the games grid,
+per-game edit view, performance monitoring, and settings. First build may take several
+minutes while GPUI compiles.
 
 ### Building the CLI
 
-To build the standalone CLI tool:
+To build the standalone CLI tool (no GUI dependencies):
 
 ```bash
 cargo build --bin protonbuddy-cli --release --no-default-features
 ```
 
 The executable will be in src-tauri/target/release/protonbuddy-cli.
-
-### Running the Tauri App
-
-For development:
-
-```bash
-cargo tauri dev
-```
-
-For running the built app, locate the executable in the bundle directory and run it directly.
 
 ### Running the CLI
 
