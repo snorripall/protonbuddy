@@ -1,7 +1,29 @@
 use crate::ui::settings::AppSettings;
 use crate::ui::state::{GamesStore, LoadState, SystemInfoStore};
-use gpui::{App, Context, Entity, Render, Subscription, Window, div, prelude::*, px};
+use gpui::{App, AssetSource, Context, Entity, Render, SharedString, Subscription, Window, div, prelude::*, px};
 use gpui_component::{ActiveTheme, Root, button::{Button, ButtonVariant, ButtonVariants}, theme::{Theme, ThemeMode}};
+
+/// Filesystem-backed asset source so `img()` can load locally cached cover art.
+struct FsAssets;
+
+impl AssetSource for FsAssets {
+    fn load(&self, path: &str) -> anyhow::Result<Option<std::borrow::Cow<'static, [u8]>>> {
+        std::fs::read(path)
+            .map(Into::into)
+            .map_err(Into::into)
+            .map(Some)
+    }
+
+    fn list(&self, path: &str) -> anyhow::Result<Vec<SharedString>> {
+        Ok(std::fs::read_dir(path)?
+            .filter_map(|entry| {
+                Some(SharedString::from(
+                    entry.ok()?.path().to_string_lossy().into_owned(),
+                ))
+            })
+            .collect::<Vec<_>>())
+    }
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Route {
@@ -238,7 +260,7 @@ impl Render for AppView {
 pub fn run() {
     tracing_subscriber::fmt().init();
 
-    gpui::Application::new().run(|cx: &mut App| {
+    gpui::Application::new().with_assets(FsAssets).run(|cx: &mut App| {
         gpui_component::init(cx);
 
         let bounds = gpui::Bounds::centered(None, gpui::size(px(1000.0), px(700.0)), cx);
