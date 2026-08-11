@@ -21,7 +21,7 @@ pub fn save_launch_options_to_vdf(game_id: &str, launch_options: &str) -> Result
     let updated_content = update_launch_options_in_vdf(&content, game_id, launch_options)
         .map_err(|e| format!("Failed to update launch options: {}", e))?;
 
-    config::write_vdf(&updated_content, config_path)
+    config::write_vdf_text(&updated_content, config_path)
         .map_err(|e| format!("Failed to write localconfig.vdf: {}", e))?;
 
     Ok(())
@@ -274,5 +274,60 @@ pub fn check_launch_options_conflict(
             saved_options: String::new(),
             steam_options: steam_options.to_string(),
         }),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config::write_vdf_text;
+    use tempfile::TempDir;
+
+    const SAMPLE_VDF: &str = r#""UserLocalConfigStore"
+{
+	"Software"
+	{
+		"Valve"
+		{
+			"Steam"
+			{
+				"apps"
+				{
+					"2379780"
+					{
+						"LaunchOptions"	"gamemoderun %command%"
+					}
+				}
+			}
+		}
+	}
+}
+"#;
+
+    #[test]
+    fn test_update_and_raw_write_round_trip() {
+        let updated = update_launch_options_in_vdf(SAMPLE_VDF, "2379780", "DXVK_ASYNC=1 %command%")
+            .expect("update should succeed");
+        assert!(updated.contains("DXVK_ASYNC=1 %command%"));
+
+        let tmp = TempDir::new().unwrap();
+        let path = tmp.path().join("localconfig.vdf");
+        std::fs::write(&path, SAMPLE_VDF).unwrap();
+
+        write_vdf_text(&updated, &path).expect("raw write should succeed");
+
+        let written = std::fs::read_to_string(&path).unwrap();
+        assert!(written.contains("DXVK_ASYNC=1 %command%"));
+        let backup = std::fs::read_to_string(path.with_extension("vdf.bak")).unwrap();
+        assert!(backup.contains("gamemoderun %command%"));
+    }
+
+    #[test]
+    fn test_update_launch_options_adds_new_game() {
+        let updated = update_launch_options_in_vdf(SAMPLE_VDF, "12345", "mangohud %command%")
+            .expect("add should succeed");
+        assert!(updated.contains("\"12345\""));
+        assert!(updated.contains("mangohud %command%"));
+        assert!(updated.contains("gamemoderun %command%"));
     }
 }

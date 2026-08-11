@@ -28,6 +28,31 @@ pub fn parse_vdf<T: DeserializeOwned>(path: &Path) -> Result<T> {
     Ok(tolerant_from_str(&data)?)
 }
 
+/// Write raw VDF text with the same backup/atomic semantics as `write_vdf`.
+/// Needed for callers that already hold serialized VDF text (e.g. launch-option
+/// string surgery) — `write_vdf` would re-serialize the String as a VDF value.
+pub fn write_vdf_text(text: &str, path: &Path) -> Result<()> {
+    let backup_path = path.with_extension("vdf.bak");
+
+    if backup_path.exists() {
+        let old_backup_path = path.with_extension("vdf.bak.old");
+        fs::rename(&backup_path, old_backup_path)?;
+    }
+
+    if path.exists() {
+        fs::copy(path, &backup_path)?;
+    }
+
+    let parent_dir = path
+        .parent()
+        .ok_or_else(|| anyhow::anyhow!("No parent directory"))?;
+    let mut temp_file = tempfile::NamedTempFile::new_in(parent_dir)?;
+    std::io::Write::write_all(&mut temp_file, text.as_bytes())?;
+    temp_file.persist(path)?;
+
+    Ok(())
+}
+
 pub fn write_vdf<T: serde::Serialize>(data: &T, path: &Path) -> Result<()> {
     let backup_path = path.with_extension("vdf.bak");
 
