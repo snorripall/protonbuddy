@@ -1,5 +1,8 @@
+use crate::ui::game_edit_view::{GameEditView, NavigateBack};
+use crate::ui::games_view::{GamesView, OpenGameEdit};
+use crate::ui::performance_view::PerformanceView;
 use crate::ui::settings::AppSettings;
-use crate::ui::state::{GamesStore, LoadState, SystemInfoStore};
+use crate::ui::state::{GamesStore, SystemInfoStore};
 use gpui::{App, AssetSource, Context, Entity, Render, SharedString, Subscription, Window, div, prelude::*, px};
 use gpui_component::{ActiveTheme, Root, button::{Button, ButtonVariant, ButtonVariants}, theme::{Theme, ThemeMode}};
 
@@ -37,6 +40,9 @@ pub enum Route {
 pub struct AppView {
     route: Route,
     games_store: Entity<GamesStore>,
+    games_view: Entity<GamesView>,
+    performance_view: Entity<PerformanceView>,
+    game_edit_view: Option<Entity<GameEditView>>,
     system_info: SystemInfoStore,
     settings: AppSettings,
     _subscriptions: Vec<Subscription>,
@@ -55,6 +61,15 @@ impl AppView {
         Theme::change(mode, Some(window), cx);
 
         let games_store = cx.new(|cx| GamesStore::new(cx));
+        let games_view = cx.new(|cx| GamesView::new(games_store.clone(), cx));
+        let performance_view = cx.new(|cx| PerformanceView::new(games_store.clone(), cx));
+
+        let _subscriptions = vec![cx.subscribe(
+            &games_view,
+            |this, _, event: &OpenGameEdit, cx| {
+                this.open_game_edit(event.game_id.clone(), cx);
+            },
+        )];
 
         // Trigger initial load if scan_on_startup is enabled
         if settings.scan_on_startup {
@@ -66,13 +81,31 @@ impl AppView {
         Self {
             route: Route::Games,
             games_store,
+            games_view,
+            performance_view,
+            game_edit_view: None,
             system_info: SystemInfoStore::new(),
             settings,
-            _subscriptions: vec![],
+            _subscriptions,
         }
     }
 
+    fn open_game_edit(&mut self, game_id: String, cx: &mut Context<Self>) {
+        let edit_view = cx.new(|cx| GameEditView::new(game_id, cx));
+        let sub = cx.subscribe(&edit_view, |this, _, _: &NavigateBack, cx| {
+            this.game_edit_view = None;
+            this.navigate(Route::Games, cx);
+        });
+        self._subscriptions.push(sub);
+        self.game_edit_view = Some(edit_view);
+        self.route = Route::GameEdit(String::new());
+        cx.notify();
+    }
+
     fn navigate(&mut self, route: Route, cx: &mut Context<Self>) {
+        if !matches!(route, Route::GameEdit(_)) {
+            self.game_edit_view = None;
+        }
         self.route = route;
         cx.notify();
     }
@@ -158,28 +191,13 @@ impl AppView {
             )
     }
 
-    fn render_games_placeholder(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let store = self.games_store.read(cx);
-
-        div()
-            .flex_1()
-            .p_4()
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap_4()
-                    .child(div().text_xl().child("Games"))
-                    .child(match &store.state {
-                        LoadState::Idle => div().child("Ready to scan"),
-                        LoadState::Loading => div().child("Loading games..."),
-                        LoadState::Loaded(games) => div().child(format!("Found {} games", games.len())),
-                        LoadState::Error(e) => div().child(format!("Error: {}", e)),
-                    }),
-            )
-    }
-
     fn render_libraries_placeholder(&self) -> impl IntoElement {
+        let libraries = [
+            ("Main Steam Library", "~/.local/share/Steam/steamapps/common", "STEAM"),
+            ("Epic Games Library", "~/Games/Epic", "EPIC"),
+            ("GOG Galaxy Library", "~/Games/GOG", "GOG"),
+        ];
+
         div()
             .flex_1()
             .p_4()
@@ -189,21 +207,20 @@ impl AppView {
                     .flex_col()
                     .gap_4()
                     .child(div().text_xl().child("Libraries"))
-                    .child("Steam library management (placeholder)"),
-            )
-    }
-
-    fn render_performance_placeholder(&self) -> impl IntoElement {
-        div()
-            .flex_1()
-            .p_4()
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap_4()
-                    .child(div().text_xl().child("Performance"))
-                    .child("Performance monitoring (placeholder)"),
+                    .child("Manage your game libraries.")
+                    .children(libraries.map(|(name, path, kind)| {
+                        div()
+                            .p_4()
+                            .border_1()
+                            .border_color(gpui::opaque_grey(0.5, 0.3))
+                            .rounded_md()
+                            .flex()
+                            .flex_col()
+                            .gap_1()
+                            .child(div().font_weight(gpui::FontWeight::SEMIBOLD).child(name))
+                            .child(div().text_sm().child(kind))
+                            .child(div().text_sm().child(path))
+                    })),
             )
     }
 
@@ -236,14 +253,13 @@ impl AppView {
 impl Render for AppView {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let active_view = match &self.route {
-            Route::Games => self.render_games_placeholder(cx).into_any_element(),
-            Route::GameEdit(game_id) => div()
-                .flex_1()
-                .p_4()
-                .child(format!("Edit game: {}", game_id))
-                .into_any_element(),
+            Route::Games => self.games_view.clone().into_any_element(),
+            Route::GameEdit(_) => match &self.game_edit_view {
+                Some(view) => view.clone().into_any_element(),
+                None => div().flex_1().p_4().child("No game selected").into_any_element(),
+            },
             Route::Libraries => self.render_libraries_placeholder().into_any_element(),
-            Route::Performance => self.render_performance_placeholder().into_any_element(),
+            Route::Performance => self.performance_view.clone().into_any_element(),
             Route::Settings => self.render_settings_placeholder(cx).into_any_element(),
         };
 
