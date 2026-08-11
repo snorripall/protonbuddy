@@ -3,5 +3,5 @@
 mod ui;
 
 fn main() {
-    ui::spike::run();
+    ui::app::run();
 }
