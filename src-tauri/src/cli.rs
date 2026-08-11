@@ -194,7 +194,7 @@ fn run_cli(cli: Cli) -> anyhow::Result<()> {
         }
         Commands::Optimize { game_id } => {
             let result =
-                protonbuddy_lib::cli_optimize_game(game_id).map_err(|e| anyhow::anyhow!(e))?;
+                protonbuddy_lib::cli_optimize_game(&game_id).map_err(|e| anyhow::anyhow!(e))?;
             println!("{}", result);
         }
         Commands::ListLaunchOptions => {
