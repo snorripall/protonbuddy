@@ -20,7 +20,8 @@ crate-type = ["rlib"]
 
 [features]
 default = ["gpui-app"]
-gpui-app = ["dep:gpui", "dep:gpui-component"]
+gpui-app = ["dep:gpui", "dep:gpui-component", "dep:reqwest_client"]
+reqwest_client = ["dep:reqwest_client"]
 
 [dependencies]
 gpui = { version = "0.2.2", optional = true }
@@ -40,3 +41,4 @@ clap = { version = "4.0", features = ["derive"] }
 regex = "1.0"
 serde_yaml = "0.9"
 new-vdf-parser = "0.2"
+reqwest_client = { version = "0.1.14", optional = true }

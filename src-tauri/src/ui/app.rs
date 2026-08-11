@@ -240,6 +240,9 @@ pub fn run() {
 
     gpui::Application::new().run(|cx: &mut App| {
         gpui_component::init(cx);
+        cx.set_http_client(std::sync::Arc::new(
+            reqwest_client::ReqwestClient::user_agent("protonbuddy").expect("http client"),
+        ));
 
         let bounds = gpui::Bounds::centered(None, gpui::size(px(1000.0), px(700.0)), cx);
         cx.open_window(
