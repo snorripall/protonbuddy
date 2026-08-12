@@ -14,7 +14,7 @@ use protonbuddy_lib::models::Game;
 
 /// Emitted when the user asks to edit a game.
 pub struct OpenGameEdit {
-    pub game_id: String,
+    pub game: Game,
 }
 
 const CARD_WIDTH: f32 = 320.0;
@@ -113,14 +113,16 @@ impl GamesView {
             )
         };
 
-        let game_id = game.id.clone();
         let name = game.name.clone();
+        let card_game = game.clone();
+        let button_game = game.clone();
+        let placeholder_name = name.clone();
+
         let optimized = game
             .launch_options
             .as_deref()
             .is_some_and(|options| !options.trim().is_empty());
 
-        let placeholder_name = name.clone();
         let cover_content = match self.covers.get(&game.id) {
             Some(CoverState::Ready(path)) => img(path.clone())
                 .object_fit(ObjectFit::Cover)
@@ -142,7 +144,6 @@ impl GamesView {
             .playtime_minutes
             .map(|minutes| format!("{minutes} min played"));
 
-        let edit_game_id = game.id.clone();
         div()
             .id(SharedString::from(format!("game-card-{}", game.id)))
             .w(px(CARD_WIDTH))
@@ -156,7 +157,7 @@ impl GamesView {
             .hover(|card| card.border_color(accent))
             .on_click(cx.listener(move |_, _, _, cx| {
                 cx.emit(OpenGameEdit {
-                    game_id: game_id.clone(),
+                    game: card_game.clone(),
                 });
             }))
             .child(
@@ -213,7 +214,7 @@ impl GamesView {
                             .with_variant(ButtonVariant::Primary)
                             .on_click(cx.listener(move |_, _, _, cx| {
                                 cx.emit(OpenGameEdit {
-                                    game_id: edit_game_id.clone(),
+                                    game: button_game.clone(),
                                 });
                             })),
                     ),

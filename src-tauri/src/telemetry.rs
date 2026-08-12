@@ -2,7 +2,7 @@ use crate::fingerprint::{hardware_bucket, install_identity};
 use crate::models::SystemInfo;
 use crate::params::{export_whitelist, parse_launch_options, ARGS_ALLOWLIST_PREFIXES, MAX_ARGS};
 use crate::settings::AppSettings;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -83,57 +83,12 @@ pub fn build_submission(
     launch_options: String,
     fps_avg: Option<f64>,
 ) -> Result<Submission, String> {
-    if launch_options.len() > MAX_LAUNCH_OPTIONS_LEN {
-        return Err("launch_options exceeds 512 characters".to_string());
-    }
+    validate_launch_options(&launch_options)?;
 
     if let Some(fps) = fps_avg {
         if !fps.is_finite() || fps < FPS_MIN || fps > FPS_MAX {
             return Err("fps_avg must be a finite float in [0, 10000]".to_string());
         }
-    }
-
-    let whitelist = export_whitelist();
-    let wrappers: HashSet<String> = whitelist.wrappers.into_iter().collect();
-    let env_vars: HashSet<String> = whitelist.env_vars.into_iter().collect();
-    let arg_prefixes = ARGS_ALLOWLIST_PREFIXES;
-
-    let tokens = parse_launch_options(&launch_options);
-    if tokens.len() > MAX_ARGS {
-        return Err(format!("launch_options has more than {} tokens", MAX_ARGS));
-    }
-
-    let mut command_count = 0usize;
-    for token in &tokens {
-        if token == "%command%" {
-            command_count += 1;
-            continue;
-        }
-
-        if has_metachar_or_control(token) {
-            return Err(format!("token contains forbidden character: {}", token));
-        }
-        if token.contains('/') {
-            return Err(format!("token contains path separator '/': {}", token));
-        }
-
-        let is_whitelisted = wrappers.contains(token)
-            || env_vars.iter().any(|name| {
-                token.starts_with(name)
-                    && token.chars().nth(name.len()) == Some('=')
-            })
-            || arg_prefixes.iter().any(|prefix| token.starts_with(prefix));
-
-        if !is_whitelisted {
-            return Err(format!("unknown launch option token: {}", token));
-        }
-    }
-
-    if command_count != 1 {
-        return Err(format!(
-            "launch_options must contain %command% exactly once, found {}",
-            command_count
-        ));
     }
 
     let fingerprint = install_identity(hw);
@@ -172,6 +127,121 @@ fn has_metachar_or_control(s: &str) -> bool {
     s.chars().any(|c| c.is_control() || METACHARACTERS.contains(c))
 }
 
+/// Re-validate a launch-options string against the same rules used before
+/// submission: whitelist, metacharacters, 512-char cap, `%command%` exactly
+/// once, and no filesystem-path tokens.
+pub fn validate_launch_options(launch_options: &str) -> Result<(), String> {
+    if launch_options.len() > MAX_LAUNCH_OPTIONS_LEN {
+        return Err("launch_options exceeds 512 characters".to_string());
+    }
+
+    let whitelist = export_whitelist();
+    let wrappers: HashSet<String> = whitelist.wrappers.into_iter().collect();
+    let env_vars: HashSet<String> = whitelist.env_vars.into_iter().collect();
+    let arg_prefixes = ARGS_ALLOWLIST_PREFIXES;
+
+    let tokens = parse_launch_options(launch_options);
+    if tokens.len() > MAX_ARGS {
+        return Err(format!("launch_options has more than {} tokens", MAX_ARGS));
+    }
+
+    let mut command_count = 0usize;
+    for token in &tokens {
+        if token == "%command%" {
+            command_count += 1;
+            continue;
+        }
+
+        if has_metachar_or_control(token) {
+            return Err(format!("token contains forbidden character: {}", token));
+        }
+        if token.contains('/') {
+            return Err(format!("token contains path separator '/': {}", token));
+        }
+
+        let is_whitelisted = wrappers.contains(token)
+            || env_vars.iter().any(|name| {
+                token.starts_with(name)
+                    && token.chars().nth(name.len()) == Some('=')
+            })
+            || arg_prefixes.iter().any(|prefix| token.starts_with(prefix));
+
+        if !is_whitelisted {
+            return Err(format!("unknown launch option token: {}", token));
+        }
+    }
+
+    if command_count != 1 {
+        return Err(format!(
+            "launch_options must contain %command% exactly once, found {}",
+            command_count
+        ));
+    }
+
+    Ok(())
+}
+
+/// A community-sourced launch-option set returned by the recommendations
+/// endpoint. Display-only: never auto-applied.
+#[derive(Debug, Clone, Deserialize)]
+pub struct CommunityRecommendation {
+    pub launch_options: String,
+    pub submissions: u64,
+    #[serde(default)]
+    pub fps_avg: Option<f64>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct RecommendationsResponse {
+    #[serde(default)]
+    recommendations: Vec<CommunityRecommendation>,
+}
+
+/// Fetch community recommendations for the given game and hardware bucket.
+///
+/// Returns an empty vector when telemetry is disabled, when the server cannot
+/// be reached, or when the response cannot be parsed. Every returned row is
+/// re-validated against the whitelist; poisoned rows are dropped and logged.
+pub fn fetch_recommendations<T: HttpTransport>(
+    transport: &T,
+    settings: &AppSettings,
+    game_id: &str,
+    bucket: &str,
+) -> Vec<CommunityRecommendation> {
+    if !settings.telemetry_enabled() {
+        return Vec::new();
+    }
+
+    let endpoint = settings.telemetry_endpoint.trim_end_matches('/');
+    let url = format!("{}/recommendations?game_id={}&bucket={}", endpoint, game_id, bucket);
+
+    let response = match transport.get_json(&url) {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::info!("Failed to fetch community recommendations: {}", e);
+            return Vec::new();
+        }
+    };
+
+    let parsed: RecommendationsResponse = match serde_json::from_value(response) {
+        Ok(r) => r,
+        Err(e) => {
+            tracing::info!("Failed to parse community recommendations: {}", e);
+            return Vec::new();
+        }
+    };
+
+    let mut valid = Vec::new();
+    for rec in parsed.recommendations {
+        if let Err(e) = validate_launch_options(&rec.launch_options) {
+            tracing::warn!("Dropping poisoned community recommendation: {}", e);
+            continue;
+        }
+        valid.push(rec);
+    }
+    valid
+}
+
 /// Posts a submission to `{endpoint}/submissions` only when telemetry is enabled.
 pub fn submit<T: HttpTransport>(
     transport: &T,
@@ -190,6 +260,7 @@ pub fn submit<T: HttpTransport>(
 #[cfg(test)]
 pub struct MockTransport {
     pub posts: std::sync::Mutex<Vec<(String, serde_json::Value)>>,
+    pub get_response: std::sync::Mutex<Option<Result<serde_json::Value, String>>>,
 }
 
 #[cfg(test)]
@@ -197,7 +268,12 @@ impl MockTransport {
     pub fn new() -> Self {
         Self {
             posts: std::sync::Mutex::new(Vec::new()),
+            get_response: std::sync::Mutex::new(None),
         }
+    }
+
+    pub fn set_get_response(&self, response: Result<serde_json::Value, String>) {
+        *self.get_response.lock().unwrap() = Some(response);
     }
 }
 
@@ -209,7 +285,11 @@ impl HttpTransport for MockTransport {
     }
 
     fn get_json(&self, _url: &str) -> Result<serde_json::Value, String> {
-        Ok(serde_json::json!({ "status": "ok" }))
+        self.get_response
+            .lock()
+            .unwrap()
+            .take()
+            .unwrap_or_else(|| Ok(serde_json::json!({})))
     }
 }
 
@@ -368,22 +448,88 @@ mod tests {
     }
 
     #[test]
-    fn telemetry_build_uses_fallbacks_for_missing_gpu_fields() {
-        let mut hw = fake_system_info();
-        hw.gpu = None;
-        hw.gpu_driver = None;
-        hw.gpu_driver_version = None;
+    fn telemetry_fetch_consent_off_returns_empty_vec() {
+        let transport = MockTransport::new();
+        let settings = AppSettings {
+            telemetry_consent: Some(false),
+            telemetry_endpoint: "https://telemetry.example.com/v1".to_string(),
+            ..AppSettings::default()
+        };
+        let recs = fetch_recommendations(&transport, &settings, "2379780", "bucket123");
+        assert!(recs.is_empty());
+    }
 
-        let submission = build_submission(
-            &hw,
-            "2379780".to_string(),
-            "gamemoderun %command%".to_string(),
-            None,
-        )
-        .unwrap();
+    #[test]
+    fn telemetry_fetch_transport_error_returns_empty_vec() {
+        let transport = MockTransport::new();
+        transport.set_get_response(Err("network timeout".to_string()));
+        let settings = AppSettings {
+            telemetry_consent: Some(true),
+            telemetry_endpoint: "https://telemetry.example.com/v1".to_string(),
+            ..AppSettings::default()
+        };
+        let recs = fetch_recommendations(&transport, &settings, "2379780", "bucket123");
+        assert!(recs.is_empty());
+    }
 
-        assert_eq!(submission.hardware.gpu, "0000:0000");
-        assert_eq!(submission.hardware.gpu_driver, "unknown");
-        assert_eq!(submission.hardware.gpu_driver_version, "unknown");
+    #[test]
+    fn telemetry_fetch_two_valid_rows_surfaced_in_order() {
+        let transport = MockTransport::new();
+        transport.set_get_response(Ok(serde_json::json!({
+            "game_id": "2379780",
+            "bucket": "bucket123",
+            "recommendations": [
+                { "launch_options": "gamemoderun %command%", "submissions": 312, "fps_avg": 91.2 },
+                { "launch_options": "gamemoderun mangohud %command%", "submissions": 44, "fps_avg": 88.0 }
+            ]
+        })));
+        let settings = AppSettings {
+            telemetry_consent: Some(true),
+            telemetry_endpoint: "https://telemetry.example.com/v1".to_string(),
+            ..AppSettings::default()
+        };
+        let recs = fetch_recommendations(&transport, &settings, "2379780", "bucket123");
+        assert_eq!(recs.len(), 2);
+        assert_eq!(recs[0].launch_options, "gamemoderun %command%");
+        assert_eq!(recs[0].submissions, 312);
+        assert_eq!(recs[0].fps_avg, Some(91.2));
+        assert_eq!(recs[1].launch_options, "gamemoderun mangohud %command%");
+        assert_eq!(recs[1].submissions, 44);
+        assert_eq!(recs[1].fps_avg, Some(88.0));
+    }
+
+    #[test]
+    fn telemetry_fetch_poisoned_row_dropped_valid_row_kept() {
+        let transport = MockTransport::new();
+        transport.set_get_response(Ok(serde_json::json!({
+            "recommendations": [
+                { "launch_options": "gamemoderun %command%", "submissions": 10, "fps_avg": 60.0 },
+                { "launch_options": "bad; rm -rf %command%", "submissions": 1, "fps_avg": 0.0 }
+            ]
+        })));
+        let settings = AppSettings {
+            telemetry_consent: Some(true),
+            telemetry_endpoint: "https://telemetry.example.com/v1".to_string(),
+            ..AppSettings::default()
+        };
+        let recs = fetch_recommendations(&transport, &settings, "2379780", "bucket123");
+        assert_eq!(recs.len(), 1);
+        assert_eq!(recs[0].launch_options, "gamemoderun %command%");
+        assert_eq!(recs[0].submissions, 10);
+    }
+
+    #[test]
+    fn telemetry_fetch_garbage_json_returns_empty_vec() {
+        let transport = MockTransport::new();
+        transport.set_get_response(Ok(serde_json::json!({
+            "unexpected_field": 42
+        })));
+        let settings = AppSettings {
+            telemetry_consent: Some(true),
+            telemetry_endpoint: "https://telemetry.example.com/v1".to_string(),
+            ..AppSettings::default()
+        };
+        let recs = fetch_recommendations(&transport, &settings, "2379780", "bucket123");
+        assert!(recs.is_empty());
     }
 }

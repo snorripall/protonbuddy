@@ -11,14 +11,15 @@ use gpui_component::{
     v_flex,
 };
 use protonbuddy_lib::commands::{
-    check_launch_options_conflict, cli_optimize_game, cli_scan_games_with_cache,
-    save_launch_options_to_vdf,
+    check_launch_options_conflict, cli_optimize_game, save_launch_options_to_vdf,
 };
 use protonbuddy_lib::models::{
-    EnvVarEntry, GameConfiguration, GameConfigurationToggles, LaunchOptionsConflict,
+    EnvVarEntry, Game, GameConfiguration, GameConfigurationToggles, LaunchOptionsConflict,
     SystemInfo,
 };
 use protonbuddy_lib::{params, system};
+#[cfg(feature = "telemetry")]
+use protonbuddy_lib::telemetry;
 
 /// Emitted when the view wants to return to the games list
 /// (Back button clicked or a save completed successfully).
@@ -270,18 +271,15 @@ enum LoadOutcome {
     },
 }
 
-/// Blocking load, mirrors `loadGame` in GameEdit.vue. Runs on the background
-/// executor.
-fn load_game(game_id: &str) -> Result<LoadOutcome, String> {
-    let games = cli_scan_games_with_cache(false)?;
-    let game = games
-        .into_iter()
-        .find(|g| g.id == game_id)
-        .ok_or_else(|| "Game not found".to_string())?;
+/// Blocking load: conflict check + config load, using the game already
+/// scanned by the games list. Avoids rescanning the Steam library when
+/// opening the edit view.
+fn load_game(game: Game) -> Result<LoadOutcome, String> {
     let steam_options = game.launch_options.clone().unwrap_or_default();
     let game_name = game.name.clone();
+    let game_id = game.id.clone();
 
-    let conflict = check_launch_options_conflict(game_id, &steam_options)?;
+    let conflict = check_launch_options_conflict(&game_id, &steam_options)?;
     if conflict.has_conflict {
         return Ok(LoadOutcome::Conflict {
             game_name,
@@ -291,7 +289,7 @@ fn load_game(game_id: &str) -> Result<LoadOutcome, String> {
 
     // A config load error falls back to parsing the Steam launch options
     // (migration path), mirroring `loadConfiguration` in GameEdit.vue.
-    let config = PerformanceStore::load_config(game_id).ok().flatten();
+    let config = PerformanceStore::load_config(&game_id).ok().flatten();
     Ok(LoadOutcome::Ready {
         game_name,
         config,
@@ -402,6 +400,7 @@ pub struct GameEditView {
     custom_wrappers: Vec<String>,
     custom_args: Vec<String>,
     system_info: SystemInfoSnapshot,
+    system_info_full: SystemInfo,
     pending_conflict: Option<LaunchOptionsConflict>,
     env_key_input: Option<Entity<InputState>>,
     env_value_input: Option<Entity<InputState>>,
@@ -411,10 +410,10 @@ pub struct GameEditView {
 }
 
 impl GameEditView {
-    pub fn new(game_id: String, cx: &mut Context<Self>) -> Self {
+    pub fn new(game: Game, cx: &mut Context<Self>) -> Self {
         let mut this = Self {
-            game_id,
-            game_name: None,
+            game_id: game.id.clone(),
+            game_name: Some(game.name.clone()),
             loading: true,
             saving: false,
             optimizing: false,
@@ -425,6 +424,7 @@ impl GameEditView {
             custom_wrappers: Vec::new(),
             custom_args: Vec::new(),
             system_info: SystemInfoStore::new().info,
+            system_info_full: system::get_system_info(),
             pending_conflict: None,
             env_key_input: None,
             env_value_input: None,
@@ -432,19 +432,18 @@ impl GameEditView {
             arg_input: None,
             _subscriptions: Vec::new(),
         };
-        this.start_load(cx);
+        this.start_load(game, cx);
         this
     }
 
-    fn start_load(&mut self, cx: &mut Context<Self>) {
+    fn start_load(&mut self, game: Game, cx: &mut Context<Self>) {
         self.loading = true;
         self.error = None;
         let this = cx.weak_entity();
-        let game_id = self.game_id.clone();
         cx.spawn(async move |_, cx| {
             let result = cx
                 .background_executor()
-                .spawn(async move { load_game(&game_id) })
+                .spawn(async move { load_game(game) })
                 .await;
             this.update(cx, |view, cx| {
                 view.loading = false;
@@ -610,6 +609,9 @@ impl GameEditView {
     }
 
     /// Run the optimizer on the background executor and show its suggestions.
+    /// When telemetry is enabled, community recommendations are fetched in the
+    /// background and appended to the result text. They are display-only and
+    /// never applied automatically.
     fn optimize(&mut self, cx: &mut Context<Self>) {
         if self.optimizing {
             return;
@@ -618,16 +620,51 @@ impl GameEditView {
         self.error = None;
         cx.notify();
         let game_id = self.game_id.clone();
+        let game_id2 = game_id.clone();
+        let system_info = self.system_info_full.clone();
+        let settings = protonbuddy_lib::settings::load();
         let this = cx.weak_entity();
         cx.spawn(async move |_, cx| {
-            let result = cx
+            let local_result = cx
                 .background_executor()
                 .spawn(async move { cli_optimize_game(&game_id) })
                 .await;
+
+            #[cfg(feature = "telemetry")]
+            let community = if settings.telemetry_enabled() {
+                let bucket = protonbuddy_lib::fingerprint::hardware_bucket(&system_info);
+                cx.background_executor()
+                    .spawn(async move {
+                        let transport = telemetry::AttohttpcTransport;
+                        telemetry::fetch_recommendations(&transport, &settings, &game_id2, &bucket)
+                    })
+                    .await
+            } else {
+                Vec::new()
+            };
+            #[cfg(not(feature = "telemetry"))]
+            let community: Vec<telemetry::CommunityRecommendation> = Vec::new();
+
             this.update(cx, |view, cx| {
                 view.optimizing = false;
-                match result {
-                    Ok(text) => view.optimize_result = Some(text),
+                match local_result {
+                    Ok(mut text) => {
+                        #[cfg(feature = "telemetry")]
+                        if !community.is_empty() {
+                            text.push_str("\n\n--- Community Recommendations ---\n");
+                            for rec in &community {
+                                let fps_str = rec
+                                    .fps_avg
+                                    .map(|f| format!(", avg FPS {:.1}", f))
+                                    .unwrap_or_default();
+                                text.push_str(&format!(
+                                    "({} submissions{})  {}\n",
+                                    rec.submissions, fps_str, rec.launch_options
+                                ));
+                            }
+                        }
+                        view.optimize_result = Some(text);
+                    }
                     Err(e) => view.error = Some(format!("Failed to optimize: {e}")),
                 }
                 cx.notify();
@@ -678,6 +715,21 @@ impl GameEditView {
         self.custom_args.push(arg);
         input.update(cx, |state, cx| state.set_value("", window, cx));
         cx.notify();
+    }
+
+    /// Classify a single launch-option token against the whitelist. Returns
+    /// `true` when the token matches a known, applicable parameter.
+    fn is_option_recognized(&self, token: &str) -> bool {
+        let game_id = self.game_id.parse::<u32>().unwrap_or(0);
+        let breakdown = params::breakdown_launch_options(
+            token,
+            &self.system_info_full,
+            &self.system_info_full.distro,
+            game_id,
+        );
+        breakdown
+            .iter()
+            .any(|param| param.description != "Custom parameter")
     }
 
     /// Input entities need a Window to be created, which the constructor does
@@ -921,6 +973,8 @@ impl GameEditView {
             .iter()
             .enumerate()
             .map(|(ix, env)| {
+                let token = format!("{}={}", env.key, env.value);
+                let recognized = self.is_option_recognized(&token);
                 h_flex()
                     .justify_between()
                     .items_center()
@@ -931,8 +985,15 @@ impl GameEditView {
                         div()
                             .text_sm()
                             .font_family(theme.mono_font_family.clone())
-                            .child(format!("{}={}", env.key, env.value)),
+                            .child(token),
                     )
+                    .when(!recognized, |this| {
+                        this.child(
+                            Tag::warning()
+                                .small()
+                                .child("unverified"),
+                        )
+                    })
                     .child(
                         Button::new(("remove-env", ix))
                             .label("x")
@@ -1001,6 +1062,7 @@ impl GameEditView {
             .iter()
             .enumerate()
             .map(|(ix, item)| {
+                let recognized = self.is_option_recognized(item);
                 h_flex()
                     .justify_between()
                     .items_center()
@@ -1013,6 +1075,13 @@ impl GameEditView {
                             .font_family(theme.mono_font_family.clone())
                             .child(item.clone()),
                     )
+                    .when(!recognized, |this| {
+                        this.child(
+                            Tag::warning()
+                                .small()
+                                .child("unverified"),
+                        )
+                    })
                     .child(
                         Button::new((kind.remove_id_prefix(), ix))
                             .label("x")

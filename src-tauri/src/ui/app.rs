@@ -3,6 +3,7 @@ use crate::ui::games_view::{GamesView, OpenGameEdit};
 use crate::ui::performance_view::PerformanceView;
 use crate::ui::settings::AppSettings;
 use crate::ui::state::{GamesStore, SystemInfoStore};
+use protonbuddy_lib::models::Game;
 use gpui::{App, AssetSource, Context, Entity, Render, SharedString, Subscription, Window, div, prelude::*, px};
 use gpui_component::{ActiveTheme, Root, WindowExt, button::{Button, ButtonVariant, ButtonVariants}, dialog::DialogButtonProps, switch::Switch, theme::{Theme, ThemeMode}};
 
@@ -67,7 +68,7 @@ impl AppView {
         let _subscriptions = vec![cx.subscribe(
             &games_view,
             |this, _, event: &OpenGameEdit, cx| {
-                this.open_game_edit(event.game_id.clone(), cx);
+                this.open_game_edit(event.game.clone(), cx);
             },
         )];
 
@@ -140,8 +141,8 @@ impl AppView {
         }
     }
 
-    fn open_game_edit(&mut self, game_id: String, cx: &mut Context<Self>) {
-        let edit_view = cx.new(|cx| GameEditView::new(game_id, cx));
+    fn open_game_edit(&mut self, game: Game, cx: &mut Context<Self>) {
+        let edit_view = cx.new(|cx| GameEditView::new(game, cx));
         let sub = cx.subscribe(&edit_view, |this, _, _: &NavigateBack, cx| {
             this.game_edit_view = None;
             this.navigate(Route::Games, cx);

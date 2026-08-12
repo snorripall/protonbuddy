@@ -38,7 +38,7 @@ pub struct AppManifest {
     pub LastPlayed: Option<i64>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct SystemInfo {
     pub has_gamemode: bool,
     pub has_mangohud: bool,
