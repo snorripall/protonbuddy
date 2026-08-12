@@ -24,9 +24,9 @@ name = "protonbuddy_lib"
 crate-type = ["rlib"]
 
 [features]
-default = ["gpui-app"]
+default = ["gpui-app", "telemetry"]
 gpui-app = ["dep:gpui", "dep:gpui-component", "dep:attohttpc"]
-attohttpc = ["dep:attohttpc"]
+telemetry = ["dep:attohttpc"]
 
 [dependencies]
 gpui = { version = "0.2.2", optional = true }

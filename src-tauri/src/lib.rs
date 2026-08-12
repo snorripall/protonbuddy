@@ -9,8 +9,11 @@ pub mod models;
 pub mod optimization;
 pub mod params;
 pub mod performance;
+pub mod settings;
 pub mod steam;
 pub mod system;
+#[cfg(feature = "telemetry")]
+pub mod telemetry;
 pub mod utils;
 
 pub use commands::{
