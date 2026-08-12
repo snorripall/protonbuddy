@@ -5,6 +5,7 @@ pub mod commands;
 pub mod config;
 pub mod models;
 pub mod optimization;
+pub mod params;
 pub mod performance;
 pub mod steam;
 pub mod system;

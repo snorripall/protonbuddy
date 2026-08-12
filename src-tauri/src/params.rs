@@ -1,7 +1,6 @@
-use crate::system::get_system_info;
 use crate::models::SystemInfo;
 use lazy_static::lazy_static;
-use std::collections::HashMap;
+use serde::Serialize;
 
 #[derive(Debug, Clone)]
 pub struct LaunchParam {
@@ -34,7 +33,7 @@ impl LaunchParam {
         true
     }
 
-    fn check_graphics(&self, required: &str) -> bool {
+    fn check_graphics(&self, _required: &str) -> bool {
         // Placeholder: in real implementation, detect graphics card
         // For now, assume NVIDIA if required is NVIDIA, etc.
         // TODO: Implement actual detection
@@ -152,4 +151,63 @@ pub fn suggest_optimal_params(game_id: u32, system_info: &SystemInfo, distro: &s
     }
 
     suggestions
+}
+
+pub const WHITELIST_VERSION: u32 = 3;
+pub const ARGS_ALLOWLIST_PREFIXES: &[&str] = &["--", "-"];
+pub const MAX_ARGS: usize = 32;
+
+#[derive(Serialize)]
+pub struct WhitelistExport {
+    pub version: u32,
+    pub wrappers: Vec<String>,
+    pub env_vars: Vec<String>,
+    pub args_allowlist_prefixes: Vec<String>,
+    pub max_args: usize,
+}
+
+/// Serializes the canonical parameter whitelist into the `whitelist.json` shape.
+pub fn export_whitelist() -> WhitelistExport {
+    let mut wrappers = Vec::new();
+    let mut env_vars = Vec::new();
+
+    for param in PARAMETER_WHITELIST.iter() {
+        let target = if param.value.is_none() {
+            &mut wrappers
+        } else {
+            &mut env_vars
+        };
+        if !target.contains(&param.name) {
+            target.push(param.name.clone());
+        }
+    }
+
+    WhitelistExport {
+        version: WHITELIST_VERSION,
+        wrappers,
+        env_vars,
+        args_allowlist_prefixes: ARGS_ALLOWLIST_PREFIXES.iter().map(|s| s.to_string()).collect(),
+        max_args: MAX_ARGS,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn whitelist_export_contains_expected_entries() {
+        let json = serde_json::to_value(export_whitelist()).unwrap();
+        let wrappers = json["wrappers"].as_array().unwrap();
+        let env_vars = json["env_vars"].as_array().unwrap();
+
+        assert!(
+            wrappers.iter().any(|v| v.as_str() == Some("gamemoderun")),
+            "wrappers should contain gamemoderun"
+        );
+        assert!(
+            env_vars.iter().any(|v| v.as_str() == Some("PROTON_FORCE_LARGE_ADDRESS_AWARE")),
+            "env_vars should contain PROTON_FORCE_LARGE_ADDRESS_AWARE"
+        );
+    }
 }

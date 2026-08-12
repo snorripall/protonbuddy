@@ -9,10 +9,15 @@ default-run = "protonbuddy"
 [[bin]]
 name = "protonbuddy"
 path = "src/main.rs"
+required-features = ["gpui-app"]
 
 [[bin]]
 name = "protonbuddy-cli"
 path = "src/cli.rs"
+
+[[bin]]
+name = "export-whitelist"
+path = "src/bin/export-whitelist.rs"
 
 [lib]
 name = "protonbuddy_lib"
