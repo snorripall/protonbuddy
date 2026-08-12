@@ -126,6 +126,20 @@ mod tests {
     }
 
     #[test]
+    fn test_should_prompt_consent_transitions() {
+        let mut settings = AppSettings::default();
+        assert!(settings.should_prompt_consent());
+
+        settings.telemetry_consent = Some(false);
+        assert!(!settings.should_prompt_consent());
+        assert!(!settings.telemetry_enabled());
+
+        settings.telemetry_consent = Some(true);
+        assert!(!settings.should_prompt_consent());
+        assert!(settings.telemetry_enabled());
+    }
+
+    #[test]
     fn test_round_trip() {
         let tmp = TempDir::new().unwrap();
         let path = tmp.path().join("settings.json");

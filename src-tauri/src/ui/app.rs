@@ -4,7 +4,7 @@ use crate::ui::performance_view::PerformanceView;
 use crate::ui::settings::AppSettings;
 use crate::ui::state::{GamesStore, SystemInfoStore};
 use gpui::{App, AssetSource, Context, Entity, Render, SharedString, Subscription, Window, div, prelude::*, px};
-use gpui_component::{ActiveTheme, Root, button::{Button, ButtonVariant, ButtonVariants}, theme::{Theme, ThemeMode}};
+use gpui_component::{ActiveTheme, Root, WindowExt, button::{Button, ButtonVariant, ButtonVariants}, dialog::DialogButtonProps, switch::Switch, theme::{Theme, ThemeMode}};
 
 /// Filesystem-backed asset source so `img()` can load locally cached cover art.
 struct FsAssets;
@@ -78,6 +78,56 @@ impl AppView {
             });
         }
 
+        if settings.should_prompt_consent() {
+            let view = cx.weak_entity();
+            window.open_dialog(cx, move |dialog, _, _cx| {
+                let view_ok = view.clone();
+                let view_cancel = view.clone();
+                dialog
+                    .title("Help improve ProtonBuddy?")
+                    .w(px(480.))
+                    .child(
+                        div().text_sm().child(
+                            "Share anonymized, optional telemetry with ProtonBuddy to help recommend the best launch options for your hardware. If enabled, the following data is sent:",
+                        ),
+                    )
+                    .child(
+                        div().text_sm().child(
+                            "• A salted hardware fingerprint and hardware bucket\n\
+                             • App version, game ID, and launch options you use\n\
+                             • Hardware: CPU brand, GPU, RAM, distro, kernel, GPU driver\n\
+                             • Optional average FPS",
+                        ),
+                    )
+                    .child(
+                        div().text_sm().child(
+                            "No personal information, file paths, or IP addresses are stored. You can change this anytime in Settings.",
+                        ),
+                    )
+                    .button_props(
+                        DialogButtonProps::default()
+                            .ok_text("Enable telemetry")
+                            .cancel_text("No thanks"),
+                    )
+                    .confirm()
+                    .keyboard(false)
+                    .on_ok(move |_, _, cx| {
+                        view_ok
+                            .update(cx, |this, cx| {
+                                this.set_telemetry_consent(true, cx);
+                            })
+                            .is_ok()
+                    })
+                    .on_cancel(move |_, _, cx| {
+                        view_cancel
+                            .update(cx, |this, cx| {
+                                this.set_telemetry_consent(false, cx);
+                            })
+                            .is_ok()
+                    })
+            });
+        }
+
         Self {
             route: Route::Games,
             games_store,
@@ -118,6 +168,12 @@ impl AppView {
             ThemeMode::Light
         };
         Theme::change(mode, Some(window), cx);
+        crate::ui::settings::save(&self.settings).ok();
+        cx.notify();
+    }
+
+    fn set_telemetry_consent(&mut self, enabled: bool, cx: &mut Context<Self>) {
+        self.settings.telemetry_consent = Some(enabled);
         crate::ui::settings::save(&self.settings).ok();
         cx.notify();
     }
@@ -245,7 +301,21 @@ impl AppView {
                                 this.toggle_dark_mode(window, cx);
                             })),
                     )
-                    .child(format!("Proton prefix: {}", self.settings.proton_prefix)),
+                    .child(format!("Proton prefix: {}", self.settings.proton_prefix))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .gap_2()
+                            .child(Switch::new("telemetry-toggle").checked(self.settings.telemetry_enabled()).on_click(
+                                cx.listener(|this, value: &bool, _, cx| {
+                                    this.set_telemetry_consent(*value, cx);
+                                }),
+                            ))
+                            .child("Share anonymized telemetry"),
+                    )
+                    .child(format!("Telemetry endpoint: {}", self.settings.telemetry_endpoint)),
             )
     }
 }
