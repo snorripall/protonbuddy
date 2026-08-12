@@ -13,6 +13,10 @@ pub struct AppSettings {
     pub proton_prefix: String,
     #[serde(default = "default_update_interval_mins")]
     pub update_interval_mins: u32,
+    #[serde(default)]
+    pub telemetry_consent: Option<bool>,
+    #[serde(default = "default_telemetry_endpoint")]
+    pub telemetry_endpoint: String,
 }
 
 impl Default for AppSettings {
@@ -22,7 +26,19 @@ impl Default for AppSettings {
             scan_on_startup: true,
             proton_prefix: default_proton_prefix(),
             update_interval_mins: default_update_interval_mins(),
+            telemetry_consent: None,
+            telemetry_endpoint: default_telemetry_endpoint(),
         }
+    }
+}
+
+impl AppSettings {
+    pub fn telemetry_enabled(&self) -> bool {
+        self.telemetry_consent == Some(true)
+    }
+
+    pub fn should_prompt_consent(&self) -> bool {
+        self.telemetry_consent.is_none()
     }
 }
 
@@ -36,6 +52,10 @@ fn default_proton_prefix() -> String {
 
 fn default_update_interval_mins() -> u32 {
     24 * 60
+}
+
+fn default_telemetry_endpoint() -> String {
+    "https://telemetry.protonbuddy.app/v1".to_string()
 }
 
 /// Returns the default path for `settings.json`.
@@ -99,6 +119,10 @@ mod tests {
         assert!(defaults.scan_on_startup);
         assert_eq!(defaults.proton_prefix, "/opt/homebrew/share/steam/compatibilitytools.d/Proton-9.0/");
         assert_eq!(defaults.update_interval_mins, 24 * 60);
+        assert_eq!(defaults.telemetry_consent, None);
+        assert_eq!(defaults.telemetry_endpoint, "https://telemetry.protonbuddy.app/v1");
+        assert!(!defaults.telemetry_enabled());
+        assert!(defaults.should_prompt_consent());
     }
 
     #[test]
@@ -111,11 +135,61 @@ mod tests {
             scan_on_startup: false,
             proton_prefix: "/custom/path".to_string(),
             update_interval_mins: 60,
+            telemetry_consent: Some(true),
+            telemetry_endpoint: "https://telemetry.protonbuddy.app/v1".to_string(),
         };
 
         save_to(&path, &settings).unwrap();
         let loaded = load_from(&path);
         assert_eq!(loaded, settings);
+        assert!(loaded.telemetry_enabled());
+        assert!(!loaded.should_prompt_consent());
+    }
+
+    #[test]
+    fn test_telemetry_consent_false_round_trip() {
+        let tmp = TempDir::new().unwrap();
+        let path = tmp.path().join("settings.json");
+
+        let settings = AppSettings {
+            dark_mode: false,
+            scan_on_startup: true,
+            proton_prefix: default_proton_prefix(),
+            update_interval_mins: default_update_interval_mins(),
+            telemetry_consent: Some(false),
+            telemetry_endpoint: default_telemetry_endpoint(),
+        };
+
+        save_to(&path, &settings).unwrap();
+        let loaded = load_from(&path);
+        assert_eq!(loaded, settings);
+        assert!(!loaded.telemetry_enabled());
+        assert!(!loaded.should_prompt_consent());
+    }
+
+    #[test]
+    fn test_missing_telemetry_fields_use_defaults() {
+        let tmp = TempDir::new().unwrap();
+        let path = tmp.path().join("settings.json");
+        std::fs::write(&path, r#"{"dark_mode":true}"#).unwrap();
+        let loaded = load_from(&path);
+        assert!(loaded.dark_mode);
+        assert!(loaded.scan_on_startup); // default
+        assert_eq!(loaded.update_interval_mins, 24 * 60); // default
+        assert_eq!(loaded.telemetry_consent, None);
+        assert_eq!(loaded.telemetry_endpoint, "https://telemetry.protonbuddy.app/v1");
+        assert!(loaded.should_prompt_consent());
+    }
+
+    #[test]
+    fn test_corrupt_file_uses_defaults_with_consent_none() {
+        let tmp = TempDir::new().unwrap();
+        let path = tmp.path().join("settings.json");
+        std::fs::write(&path, "{invalid json").unwrap();
+        let loaded = load_from(&path);
+        assert_eq!(loaded, AppSettings::default());
+        assert_eq!(loaded.telemetry_consent, None);
+        assert!(loaded.should_prompt_consent());
     }
 
     #[test]
