@@ -7,6 +7,7 @@ use gpui_component::{
     h_flex,
     input::{Input, InputEvent, InputState},
     switch::Switch,
+    tag::Tag,
     v_flex,
 };
 use protonbuddy_lib::commands::{
@@ -15,7 +16,9 @@ use protonbuddy_lib::commands::{
 };
 use protonbuddy_lib::models::{
     EnvVarEntry, GameConfiguration, GameConfigurationToggles, LaunchOptionsConflict,
+    SystemInfo,
 };
+use protonbuddy_lib::{params, system};
 
 /// Emitted when the view wants to return to the games list
 /// (Back button clicked or a save completed successfully).

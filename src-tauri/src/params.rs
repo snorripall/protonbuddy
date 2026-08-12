@@ -347,4 +347,48 @@ mod tests {
         ];
         assert_eq!(suggestions, expected);
     }
+
+    #[test]
+    fn breakdown_classifies_mixed_options_into_recognized_and_unrecognized() {
+        let info = test_system_info(Some("amd"), true, true);
+        let options = "DXVK_ASYNC=1 customwrapper %command% --flag";
+        let breakdown = breakdown_launch_options(options, &info, "arch", 12345);
+
+        let recognized: Vec<_> = breakdown
+            .iter()
+            .filter(|p| p.description != "Custom parameter")
+            .collect();
+        let unrecognized: Vec<_> = breakdown
+            .iter()
+            .filter(|p| p.description == "Custom parameter")
+            .collect();
+
+        assert_eq!(recognized.len(), 1, "expected exactly one recognized token");
+        assert_eq!(recognized[0].name, "DXVK_ASYNC");
+        assert_eq!(unrecognized.len(), 2, "expected two unrecognized tokens");
+        assert!(
+            unrecognized.iter().any(|p| p.name == "customwrapper"),
+            "customwrapper should be unrecognized"
+        );
+        assert!(
+            unrecognized.iter().any(|p| p.name == "--flag"),
+            "--flag should be unrecognized"
+        );
+    }
+
+    #[test]
+    fn breakdown_fully_whitelisted_string_has_zero_unrecognized() {
+        let info = test_system_info(Some("amd"), true, true);
+        let options = "DXVK_ASYNC=1 gamemoderun mangohud RADV_PERFTEST=all %command%";
+        let breakdown = breakdown_launch_options(options, &info, "arch", 12345);
+        let unrecognized: Vec<_> = breakdown
+            .iter()
+            .filter(|p| p.description == "Custom parameter")
+            .collect();
+        assert!(
+            unrecognized.is_empty(),
+            "all tokens in a fully-whitelisted string should be recognized, got {:?}",
+            unrecognized
+        );
+    }
 }
