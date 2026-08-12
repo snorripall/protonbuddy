@@ -1,3 +1,4 @@
+use crate::hardware;
 use crate::models::SystemInfo;
 use std::collections::HashMap;
 use std::process::Command;
@@ -75,9 +76,18 @@ pub fn is_package_installed_generic(pkg: &str) -> bool {
 pub fn get_system_info() -> SystemInfo {
     let has_gamemode = is_package_installed_generic("gamemoded");
     let has_mangohud = is_package_installed_generic("mangohud");
+    let hw = hardware::detect_hardware();
     SystemInfo {
         has_gamemode,
         has_mangohud,
+        cpu_brand: hw.cpu_brand,
+        ram_total_bytes: hw.ram_total_bytes,
+        distro: hw.distro,
+        kernel_version: hw.kernel_version,
+        gpu: hw.gpu.as_ref().map(|gpu| gpu.pci_id.clone()),
+        gpu_vendor: hw.gpu.as_ref().map(|gpu| gpu.vendor.clone()),
+        gpu_driver: hw.gpu.as_ref().map(|gpu| gpu.driver.clone()),
+        gpu_driver_version: hw.gpu.as_ref().map(|gpu| gpu.driver_version.clone()),
     }
 }
 

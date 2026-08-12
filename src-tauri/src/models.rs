@@ -42,6 +42,15 @@ pub struct AppManifest {
 pub struct SystemInfo {
     pub has_gamemode: bool,
     pub has_mangohud: bool,
+    pub cpu_brand: String,
+    pub ram_total_bytes: u64,
+    pub distro: String,
+    pub kernel_version: String,
+    /// GPU PCI ID, lowercase `"vvvv:dddd"`.
+    pub gpu: Option<String>,
+    pub gpu_vendor: Option<String>,
+    pub gpu_driver: Option<String>,
+    pub gpu_driver_version: Option<String>,
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Debug)]

@@ -3,6 +3,7 @@ extern crate lazy_static;
 
 pub mod commands;
 pub mod config;
+pub mod hardware;
 pub mod models;
 pub mod optimization;
 pub mod params;
