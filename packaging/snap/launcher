@@ -1,0 +1,3 @@
+#!/bin/sh
+# Classic keeps the user's HOME, XDG paths and host graphics environment.
+exec "$SNAP/payload/usr/bin/protonbuddy" "$@"

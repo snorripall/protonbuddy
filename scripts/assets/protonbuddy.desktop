@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Proton Buddy
+Comment=Manage Steam game launch options and upscalers
+Exec=protonbuddy
+Icon=protonbuddy
+Categories=Game;
+Terminal=false

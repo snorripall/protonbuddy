@@ -1,0 +1,19 @@
+name: protonbuddy
+title: Proton Buddy
+version: '@VERSION@'
+summary: Native Linux Steam gaming optimization
+description: |
+  Local alpha package reusing the ProtonBuddy AppImage payload.
+  Classic access allows discovery and editing of hidden Steam configuration
+  and custom game libraries on external drives with the user's permissions.
+  Host graphics drivers, fonts, XKB data and glibc 2.35 or newer are required.
+  This is an unasserted local package. Store approval is uncertain:
+  external classic confinement review is required and has not been obtained.
+base: core22
+grade: devel
+confinement: classic
+architectures:
+  - amd64
+apps:
+  protonbuddy:
+    command: bin/protonbuddy

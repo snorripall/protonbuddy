@@ -1,0 +1,26 @@
+ProtonBuddy 0.1.0-alpha.1 native packages
+
+These local packages contain the executable and private libraries extracted from
+the adjacent SHA256-verified AppImage, not the AppImage runtime or AppRun.
+BUILD-INFO.txt retains the original build provenance, including source state.
+SOURCE-AppImage.sha256 identifies the particular application payload.
+
+The ABI baseline is Ubuntu 22.04 x86_64 / GLIBC 2.35. Vulkan loader, graphics
+drivers, display server, system fonts, and keyboard data come from the host.
+A working Vulkan-capable driver and X11 or Wayland session are required.
+No Steam installation, home directory, or application settings are packaged.
+
+Bundled libraries retain the AppImage versions and need security updates through
+new application packages. The current source checkout declares no application
+license; this package does not grant additional redistribution permissions.
+
+Build on x86_64 Linux with bash, coreutils, binutils (readelf), and Docker:
+  bash scripts/package-deb.sh
+  bash scripts/package-rpm.sh
+Each invocation checks the adjacent .AppImage.sha256 using sha256sum -c.
+Each successful build prints package metadata and the packaged file inventory.
+APPIMAGE_PATH may select another identically named artifact with its sidecar.
+NATIVE_OUTPUT_DIR may select an output directory; existing files are refused.
+RUN_TMP may select an existing temporary parent; only a unique child is removed.
+Build tools and their caches live in disposable --rm containers. Extracted files
+and staging live in the unique temporary child and are removed on exit.

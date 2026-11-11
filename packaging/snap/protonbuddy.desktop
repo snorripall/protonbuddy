@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Proton Buddy
+Comment=Optimize Linux Steam games
+Exec=protonbuddy
+Icon=protonbuddy
+Terminal=false
+Categories=Game;
