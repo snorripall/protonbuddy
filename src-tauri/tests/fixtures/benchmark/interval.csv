@@ -1,0 +1,5 @@
+os,cpu,gpu,ram,kernel,driver,cpuscheduler
+Linux,Fixture CPU,Fixture GPU,16384,fixture-kernel,fixture-driver,fixture-scheduler
+extra,elapsed,frametime,fps,cpu_load
+unrelated,100000000,10,100,20
+unrelated,200000000,20,50,20

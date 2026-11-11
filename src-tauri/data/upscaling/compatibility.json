@@ -1,0 +1,180 @@
+{
+  "schema_version": 1,
+  "checked_date": "2026-10-11",
+  "profiles": [
+    {
+      "app_id": 1091500,
+      "normalized_title": "cyberpunk 2077",
+      "loader": null,
+      "settings": [],
+      "facts": [
+        {
+          "operation": "optiscaler",
+          "input": null,
+          "api": [],
+          "platform": "Linux",
+          "assessment": "unknown",
+          "source_url": "https://github.com/optiscaler/OptiScaler/issues/932",
+          "evidence_kind": "historical_community_linux_runtime_report",
+          "reason": "Historical Linux community success was reported for OptiScaler 0.7.9; it does not prove pinned v0.9.4 compatibility or identify input, API, loader, game build, or frame-generation behavior.",
+          "conditions": [
+            "Reported with Debian Testing, AMD 9060 XT, Linux 6.19.8+deb14-amd64, Mesa 26.0.3, and GE-Proton10-34.",
+            "Historical report checked 2026-10-11; current package applicability remains unknown."
+          ]
+        },
+        {
+          "operation": "optiscaler",
+          "input": null,
+          "api": [],
+          "platform": "Windows",
+          "assessment": "unknown",
+          "source_url": "https://github.com/optiscaler/OptiScaler/wiki/Cyberpunk-2077",
+          "evidence_kind": "community_windows_game_entry",
+          "reason": "The detailed game entry covers OptiScaler 0.9.3 on Windows 11 24H2 with an RX 9070 XT; it is not Linux/Proton or frame-generation evidence.",
+          "conditions": [
+            "DLSSG via Streamline is listed as a Windows frame-generation input only.",
+            "Checked 2026-10-11."
+          ]
+        },
+        {
+          "operation": "optiscaler",
+          "input": "DLSSG via Streamline",
+          "api": [],
+          "platform": "Windows",
+          "assessment": "compatible",
+          "required_gpu": "RX 9070 XT",
+          "required_optiscaler_build": "0.9.3",
+          "source_url": "https://github.com/optiscaler/OptiScaler/wiki/Cyberpunk-2077",
+          "evidence_kind": "community_tested_windows_game_entry",
+          "reason": "The community game entry reports OptiScaler 0.9.3 tested on Windows 11 24H2 with an RX 9070 XT and DLSSG via Streamline input; this scoped injection/input report does not establish output compatibility or Linux/Proton behavior.",
+          "conditions": [
+            "The fact applies only to Windows, OptiScaler 0.9.3, RX 9070 XT, and the listed DLSSG via Streamline input.",
+            "The source does not specify graphics API, game build, or output backend.",
+            "Checked 2026-10-11."
+          ]
+        }
+      ]
+    },
+    {
+      "app_id": 1230530,
+      "normalized_title": "atlas fallen: reign of sand",
+      "loader": null,
+      "settings": [],
+      "facts": [
+        {
+          "operation": "optiscaler",
+          "input": "FSR2",
+          "output_is_any": true,
+          "api": [
+            "dx12",
+            "vulkan"
+          ],
+          "platform": null,
+          "assessment": "incompatible",
+          "source_url": "https://github.com/optiscaler/OptiScaler/wiki/Compatibility-List",
+          "evidence_kind": "project_hosted_community_compatibility_table",
+          "reason": "OptiScaler cannot hook this game's FSR2 input for DX12 or Vulkan.",
+          "conditions": [
+            "Game build, OptiScaler build, platform, GPU, Proton and driver are unstated.",
+            "This does not establish a native DLL update restriction or a Proton translation path.",
+            "Checked 2026-10-11."
+          ]
+        }
+      ]
+    },
+    {
+      "app_id": 1849250,
+      "normalized_title": "ea sports wrc",
+      "loader": null,
+      "settings": [],
+      "facts": [
+        {
+          "operation": "optiscaler",
+          "input": null,
+          "input_is_any": true,
+          "output_is_any": true,
+          "api": [],
+          "api_is_any": true,
+          "platform": null,
+          "assessment": "incompatible",
+          "source_url": "https://github.com/optiscaler/OptiScaler/wiki/Compatibility-List",
+          "evidence_kind": "project_hosted_injection_block",
+          "reason": "The compatibility source reports EA Anti-cheat blocks unknown DLL injection; experimental acknowledgement cannot bypass this known exclusion.",
+          "conditions": [
+            "Steam independently discloses EA Anti-Cheat and kernel-level anti-cheat: https://store.steampowered.com/app/1849250/?l=english",
+            "Mode, build, renderer, platform and any exception are unstated.",
+            "The exclusion applies to OptiScaler injection, not all native vendor DLL updates.",
+            "Checked 2026-10-11."
+          ]
+        }
+      ]
+    },
+    {
+      "app_id": 673130,
+      "normalized_title": "amid evil",
+      "loader": "dxgi.dll",
+      "settings": [
+        "The community table lists hudfix=true for its Linux dxgi.dll guidance; it is a prerequisite, not proof of activation."
+      ],
+      "facts": [
+        {
+          "operation": "optiscaler",
+          "input": null,
+          "api": [],
+          "platform": "Linux",
+          "assessment": "unknown",
+          "source_url": "https://github.com/optiscaler/OptiScaler/wiki/Compatibility-List",
+          "evidence_kind": "project_hosted_community_loader_guidance",
+          "reason": "Linux guidance names dxgi.dll and hudfix=true, but does not establish pinned-package runtime compatibility.",
+          "conditions": [
+            "The table's DLSS input label is not a separately observed Linux selector.",
+            "Game build, OptiScaler build, API, GPU, Proton, output and frame-generation results are unstated.",
+            "Checked 2026-10-11."
+          ]
+        }
+      ]
+    },
+    {
+      "app_id": 1845910,
+      "normalized_title": "dragon age: the veilguard",
+      "loader": "winmm.dll",
+      "settings": [
+        "The compatibility table recommends the winmm.dll loader on Linux; the loader name alone does not prove runtime activation."
+      ],
+      "facts": [
+        {
+          "operation": "optiscaler",
+          "input": null,
+          "api": [],
+          "platform": "Linux",
+          "assessment": "unknown",
+          "source_url": "https://github.com/optiscaler/OptiScaler/wiki/Compatibility-List",
+          "evidence_kind": "project_hosted_community_loader_guidance",
+          "reason": "Linux guidance names winmm.dll, but does not establish pinned-package runtime compatibility.",
+          "conditions": [
+            "The table's DLSS/XeSS input labels are not separately observed Linux selectors.",
+            "Game build, OptiScaler build, API, GPU, Proton, output and frame-generation results are unstated.",
+            "Checked 2026-10-11."
+          ]
+        },
+        {
+          "operation": "optiscaler",
+          "input": "FSR2",
+          "output_is_any": true,
+          "api": [],
+          "api_is_any": true,
+          "platform": null,
+          "assessment": "incompatible",
+          "source_url": "https://github.com/optiscaler/OptiScaler/wiki/Compatibility-List",
+          "evidence_kind": "project_hosted_community_graphics_issue",
+          "reason": "The compatibility table reports broken graphics with FSR2 input.",
+          "conditions": [
+            "The platform, API, game build and OptiScaler build for this defect are unstated.",
+            "Do not transfer this scoped issue to native FSR library updates.",
+            "Checked 2026-10-11."
+          ]
+        }
+      ]
+    }
+  ]
+}

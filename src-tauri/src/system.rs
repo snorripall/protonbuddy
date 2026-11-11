@@ -3,6 +3,8 @@ use crate::models::SystemInfo;
 use std::collections::HashMap;
 use std::process::Command;
 
+pub mod vram;
+
 #[derive(Debug)]
 pub struct ParameterInfo {
     pub description: String,

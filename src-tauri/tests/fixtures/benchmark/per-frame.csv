@@ -1,0 +1,9 @@
+v1
+0.8.2
+---------------------SYSTEM INFO---------------------
+os,cpu,gpu,ram,kernel,driver,cpuscheduler
+Linux,Fixture CPU,Fixture GPU,16384,fixture-kernel,fixture-driver,fixture-scheduler
+--------------------FRAME METRICS--------------------
+fps,frametime,cpu_load,cpu_power,gpu_load,cpu_temp,gpu_temp,gpu_core_clock,gpu_mem_clock,gpu_vram_used,gpu_power,ram_used,swap_used,process_rss,cpu_mhz,elapsed
+250,4,20,30,40,50,60,1000,2000,2,80,4,0,1,3000,4000000
+125,8,20,30,40,50,60,1000,2000,2,80,4,0,1,3000,12000000

@@ -1,9 +1,12 @@
 #[macro_use]
 extern crate lazy_static;
 
+pub mod benchmark;
 pub mod commands;
 pub mod config;
+pub mod dlss;
 pub mod fingerprint;
+pub mod fsr;
 pub mod hardware;
 pub mod models;
 pub mod optimization;
@@ -14,6 +17,7 @@ pub mod steam;
 pub mod system;
 #[cfg(feature = "telemetry")]
 pub mod telemetry;
+pub mod upscaling;
 pub mod utils;
 
 pub use commands::{

@@ -6,8 +6,8 @@ use gpui_component::{
     dialog::DialogButtonProps,
     h_flex,
     input::{Input, InputEvent, InputState},
+    slider::{Slider, SliderEvent, SliderState},
     switch::Switch,
-    tag::Tag,
     v_flex,
 };
 use protonbuddy_lib::commands::{
@@ -17,9 +17,12 @@ use protonbuddy_lib::models::{
     EnvVarEntry, Game, GameConfiguration, GameConfigurationToggles, LaunchOptionsConflict,
     SystemInfo,
 };
-use protonbuddy_lib::{params, system};
 #[cfg(feature = "telemetry")]
 use protonbuddy_lib::telemetry;
+use protonbuddy_lib::{params, system};
+
+mod bottom_panels;
+mod command;
 
 /// Emitted when the view wants to return to the games list
 /// (Back button clicked or a save completed successfully).
@@ -41,8 +44,6 @@ struct ToggleSpec {
     title: &'static str,
     description: &'static str,
     launch_option: &'static str,
-    users: &'static str,
-    similar_setup: &'static str,
     /// Requires the gamemode daemon to be available on this system.
     requires_gamemode: bool,
 }
@@ -53,8 +54,6 @@ const BOOSTER_SPECS: &[ToggleSpec] = &[
         title: "GameMode",
         description: "Activates GameMode daemon for CPU/GPU optimization and reduced latency",
         launch_option: "gamemoderun %command%",
-        users: "17,249",
-        similar_setup: "300",
         requires_gamemode: true,
     },
     ToggleSpec {
@@ -62,8 +61,6 @@ const BOOSTER_SPECS: &[ToggleSpec] = &[
         title: "Async Compute",
         description: "Enables asynchronous shader compilation for improved performance",
         launch_option: "DXVK_ASYNC=1 %command%",
-        users: "2,237",
-        similar_setup: "23",
         requires_gamemode: false,
     },
     ToggleSpec {
@@ -71,8 +68,6 @@ const BOOSTER_SPECS: &[ToggleSpec] = &[
         title: "Disable ESYNC",
         description: "Disables experimental synchronization for better compatibility",
         launch_option: "PROTON_NO_ESYNC=1 %command%",
-        users: "1,310",
-        similar_setup: "0",
         requires_gamemode: false,
     },
 ];
@@ -83,8 +78,6 @@ const GRAPHICS_SPECS: &[ToggleSpec] = &[
         title: "Force Vulkan",
         description: "Forces the game to use Vulkan graphics API",
         launch_option: "PROTON_USE_WINED3D=0 %command%",
-        users: "17,249",
-        similar_setup: "300",
         requires_gamemode: false,
     },
     ToggleSpec {
@@ -92,8 +85,6 @@ const GRAPHICS_SPECS: &[ToggleSpec] = &[
         title: "Force OpenGL",
         description: "Forces Proton to use OpenGL instead of Vulkan for compatibility",
         launch_option: "PROTON_USE_WINED3D=1 %command%",
-        users: "2,237",
-        similar_setup: "23",
         requires_gamemode: false,
     },
     ToggleSpec {
@@ -101,8 +92,6 @@ const GRAPHICS_SPECS: &[ToggleSpec] = &[
         title: "NVIDIA API Support",
         description: "Enables NVIDIA-specific features like DLSS and RTX",
         launch_option: "PROTON_ENABLE_NVAPI=1 %command%",
-        users: "1,310",
-        similar_setup: "0",
         requires_gamemode: false,
     },
 ];
@@ -116,6 +105,28 @@ const PRESET_ENV_VARS: &[&str] = &[
     "PROTON_ENABLE_NVAPI=1",
 ];
 const PRESET_WRAPPERS: &[&str] = &["gamemoderun"];
+const VRAM_STEP_MB: u16 = 512;
+
+fn vram_slider_state(max_mb: u32) -> SliderState {
+    SliderState::new()
+        .min(0.)
+        .max(max_mb.div_ceil(u32::from(VRAM_STEP_MB)).max(1) as f32)
+        .step(1.)
+}
+
+fn vram_slider_value(mb: u32, max_mb: u32) -> f32 {
+    if mb >= max_mb {
+        max_mb.div_ceil(u32::from(VRAM_STEP_MB)) as f32
+    } else {
+        mb as f32 / f32::from(VRAM_STEP_MB)
+    }
+}
+
+fn vram_slider_limit(value: f32, max_mb: u32) -> Option<u32> {
+    (0..=max_mb.div_ceil(u32::from(VRAM_STEP_MB)))
+        .find(|step| (*step as f32 - value).abs() < f32::EPSILON)
+        .map(|step| step.saturating_mul(u32::from(VRAM_STEP_MB)).min(max_mb))
+}
 
 fn toggle_value(toggles: &GameConfigurationToggles, key: ToggleKey) -> bool {
     match key {
@@ -234,7 +245,7 @@ pub fn parse_launch_options(
     let after_command = options[command_index + "%command%".len()..].trim();
 
     // Before %command%: env vars and wrappers
-    for part in before_command.split_whitespace() {
+    for part in params::launch_option_tokens(before_command) {
         if part.contains('=') {
             // It's an env var; skip preset env vars
             if !PRESET_ENV_VARS.contains(&part) {
@@ -252,7 +263,11 @@ pub fn parse_launch_options(
 
     // After %command%: application arguments
     if !after_command.is_empty() {
-        args.extend(after_command.split_whitespace().map(|s| s.to_string()));
+        args.extend(
+            params::launch_option_tokens(after_command)
+                .into_iter()
+                .map(str::to_string),
+        );
     }
 
     (toggles, env_vars, wrappers, args)
@@ -307,14 +322,12 @@ fn conflict_option_block(
     v_flex()
         .gap_2()
         .p_3()
-        .rounded_md()
         .border_1()
         .border_color(theme.border)
         .child(div().font_weight(FontWeight::SEMIBOLD).child(title))
         .child(
             div()
                 .p_2()
-                .rounded_md()
                 .bg(theme.muted)
                 .text_sm()
                 .font_family(theme.mono_font_family.clone())
@@ -332,64 +345,10 @@ fn conflict_option_block(
         )
 }
 
-/// The single-input custom option lists (wrappers and application args).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum CustomListKind {
-    Wrappers,
-    Args,
-}
-
-impl CustomListKind {
-    fn items(self, view: &GameEditView) -> &[String] {
-        match self {
-            Self::Wrappers => &view.custom_wrappers,
-            Self::Args => &view.custom_args,
-        }
-    }
-
-    fn remove(self, view: &mut GameEditView, index: usize) {
-        match self {
-            Self::Wrappers => {
-                view.custom_wrappers.remove(index);
-            }
-            Self::Args => {
-                view.custom_args.remove(index);
-            }
-        }
-    }
-
-    fn input(self, view: &GameEditView) -> &Entity<InputState> {
-        match self {
-            Self::Wrappers => view.wrapper_input.as_ref().expect("inputs initialized"),
-            Self::Args => view.arg_input.as_ref().expect("inputs initialized"),
-        }
-    }
-
-    fn add(self, view: &mut GameEditView, window: &mut Window, cx: &mut Context<GameEditView>) {
-        match self {
-            Self::Wrappers => view.add_wrapper(window, cx),
-            Self::Args => view.add_arg(window, cx),
-        }
-    }
-
-    fn remove_id_prefix(self) -> &'static str {
-        match self {
-            Self::Wrappers => "remove-wrapper",
-            Self::Args => "remove-arg",
-        }
-    }
-
-    fn add_id(self) -> &'static str {
-        match self {
-            Self::Wrappers => "add-wrapper",
-            Self::Args => "add-arg",
-        }
-    }
-}
-
 pub struct GameEditView {
     pub game_id: String,
     game_name: Option<String>,
+    dlss_panel: Entity<crate::ui::dlss_panel::DlssPanel>,
     loading: bool,
     saving: bool,
     optimizing: bool,
@@ -399,21 +358,56 @@ pub struct GameEditView {
     custom_env_vars: Vec<EnvVarEntry>,
     custom_wrappers: Vec<String>,
     custom_args: Vec<String>,
+    vram_slider: Entity<SliderState>,
+    vram_slider_width: gpui::Pixels,
+    _vram_subscription: Subscription,
+    vram_max_mb: Option<u32>,
     system_info: SystemInfoSnapshot,
     system_info_full: SystemInfo,
     pending_conflict: Option<LaunchOptionsConflict>,
-    env_key_input: Option<Entity<InputState>>,
-    env_value_input: Option<Entity<InputState>>,
-    wrapper_input: Option<Entity<InputState>>,
-    arg_input: Option<Entity<InputState>>,
+    bottom: bottom_panels::BottomPanels,
     _subscriptions: Vec<Subscription>,
 }
 
 impl GameEditView {
-    pub fn new(game: Game, cx: &mut Context<Self>) -> Self {
+    pub fn new(
+        game: Game,
+        games_store: Entity<crate::ui::state::GamesStore>,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let dlss_panel = cx.new(|cx| crate::ui::dlss_panel::DlssPanel::new(game.clone(), cx));
+        let dlss_subscription = cx.subscribe(
+            &dlss_panel,
+            |_, _, event: &crate::ui::dlss_panel::DlssUpdated, cx| {
+                cx.emit(event.clone());
+            },
+        );
+        let dlss_observation = cx.observe(&dlss_panel, |_, _, cx| cx.notify());
+        let games_subscription = cx.observe(&games_store, |view, store, cx| {
+            let info = store
+                .read(cx)
+                .games()
+                .and_then(|games| games.iter().find(|game| game.id == view.game_id))
+                .and_then(|game| game.dlss.clone());
+            if let Some(info) = info {
+                view.dlss_panel
+                    .update(cx, |panel, cx| panel.sync_saved_settings(&info, cx));
+            }
+        });
+        let vram_slider = cx.new(|_| vram_slider_state(0));
+        let vram_subscription = cx.subscribe(&vram_slider, |view, _, event, cx| {
+            let SliderEvent::Change(value) = event;
+            let Some(max) = view.vram_max_mb else {
+                return;
+            };
+            if let Some(mb) = vram_slider_limit(value.start(), max) {
+                view.set_vram_limit(mb, cx);
+            }
+        });
         let mut this = Self {
             game_id: game.id.clone(),
             game_name: Some(game.name.clone()),
+            dlss_panel,
             loading: true,
             saving: false,
             optimizing: false,
@@ -423,14 +417,15 @@ impl GameEditView {
             custom_env_vars: Vec::new(),
             custom_wrappers: Vec::new(),
             custom_args: Vec::new(),
+            vram_slider,
+            vram_slider_width: px(0.),
+            _vram_subscription: vram_subscription,
+            vram_max_mb: None,
             system_info: SystemInfoStore::new().info,
             system_info_full: system::get_system_info(),
             pending_conflict: None,
-            env_key_input: None,
-            env_value_input: None,
-            wrapper_input: None,
-            arg_input: None,
-            _subscriptions: Vec::new(),
+            bottom: bottom_panels::BottomPanels::default(),
+            _subscriptions: vec![dlss_subscription, dlss_observation, games_subscription],
         };
         this.start_load(game, cx);
         this
@@ -441,12 +436,17 @@ impl GameEditView {
         self.error = None;
         let this = cx.weak_entity();
         cx.spawn(async move |_, cx| {
-            let result = cx
+            let (result, vram_max_mb) = cx
                 .background_executor()
-                .spawn(async move { load_game(game) })
+                .spawn(async move { (load_game(game), system::vram::detect_max_mb()) })
                 .await;
             this.update(cx, |view, cx| {
                 view.loading = false;
+                view.vram_max_mb = vram_max_mb;
+                view.vram_slider.update(cx, |slider, cx| {
+                    *slider = vram_slider_state(vram_max_mb.unwrap_or(0));
+                    cx.notify();
+                });
                 match result {
                     Ok(LoadOutcome::Conflict {
                         game_name,
@@ -480,6 +480,7 @@ impl GameEditView {
         self.custom_env_vars = config.custom_env_vars.clone();
         self.custom_wrappers = config.custom_wrappers.clone();
         self.custom_args = config.custom_args.clone();
+        self.retain_bottom_text(config.launch_options.clone());
     }
 
     fn apply_parsed(&mut self, options: &str) {
@@ -488,15 +489,16 @@ impl GameEditView {
         self.custom_env_vars = env_vars;
         self.custom_wrappers = wrappers;
         self.custom_args = args;
+        self.retain_bottom_text(options.to_string());
     }
 
     fn composed_launch_options(&self) -> String {
-        compose_launch_options(
+        self.bottom.text(&compose_launch_options(
             &self.toggles,
             &self.custom_env_vars,
             &self.custom_wrappers,
             &self.custom_args,
-        )
+        ))
     }
 
     fn build_configuration(&self, launch_options: String) -> GameConfiguration {
@@ -516,6 +518,12 @@ impl GameEditView {
 
     fn set_toggle(&mut self, key: ToggleKey, value: bool, cx: &mut Context<Self>) {
         apply_toggle(&mut self.toggles, key, value);
+        cx.notify();
+    }
+
+    fn set_vram_limit(&mut self, mb: u32, cx: &mut Context<Self>) {
+        let mb = mb.min(self.vram_max_mb.unwrap_or(0));
+        params::vram::set_reported_limit_mb(&mut self.custom_env_vars, (mb > 0).then_some(mb));
         cx.notify();
     }
 
@@ -578,18 +586,23 @@ impl GameEditView {
     /// Save the structured configuration to the database and the composed
     /// launch options to Steam (mirrors `handleSave`).
     fn save(&mut self, cx: &mut Context<Self>) {
-        if self.saving {
+        if self.saving || self.dlss_panel.read(cx).is_busy() {
             return;
         }
         self.saving = true;
         self.error = None;
+        params::vram::cap_reported_limit_mb(&mut self.custom_env_vars, self.vram_max_mb);
         cx.notify();
         let config = self.build_configuration(self.composed_launch_options());
+        let dlss = self.dlss_panel.update(cx, |panel, cx| panel.begin_save(cx));
         let this = cx.weak_entity();
         cx.spawn(async move |_, cx| {
             let result = cx
                 .background_executor()
                 .spawn(async move {
+                    if let Some(dlss) = dlss {
+                        dlss.apply()?;
+                    }
                     PerformanceStore::save_config(&config)?;
                     save_launch_options_to_vdf(&config.game_id, &config.launch_options)?;
                     Ok::<_, String>(())
@@ -597,6 +610,8 @@ impl GameEditView {
                 .await;
             this.update(cx, |view, cx| {
                 view.saving = false;
+                view.dlss_panel
+                    .update(cx, |panel, cx| panel.finish_save(result.is_ok(), cx));
                 match result {
                     Ok(()) => cx.emit(NavigateBack),
                     Err(e) => view.error = Some(format!("Failed to save: {e}")),
@@ -674,106 +689,6 @@ impl GameEditView {
         .detach();
     }
 
-    fn add_env_var(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let (Some(key_input), Some(value_input)) =
-            (self.env_key_input.clone(), self.env_value_input.clone())
-        else {
-            return;
-        };
-        let key = key_input.read(cx).value().trim().to_string();
-        let value = value_input.read(cx).value().trim().to_string();
-        if key.is_empty() || value.is_empty() {
-            return;
-        }
-        self.custom_env_vars.push(EnvVarEntry { key, value });
-        key_input.update(cx, |state, cx| state.set_value("", window, cx));
-        value_input.update(cx, |state, cx| state.set_value("", window, cx));
-        cx.notify();
-    }
-
-    fn add_wrapper(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(input) = self.wrapper_input.clone() else {
-            return;
-        };
-        let wrapper = input.read(cx).value().trim().to_string();
-        if wrapper.is_empty() {
-            return;
-        }
-        self.custom_wrappers.push(wrapper);
-        input.update(cx, |state, cx| state.set_value("", window, cx));
-        cx.notify();
-    }
-
-    fn add_arg(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(input) = self.arg_input.clone() else {
-            return;
-        };
-        let arg = input.read(cx).value().trim().to_string();
-        if arg.is_empty() {
-            return;
-        }
-        self.custom_args.push(arg);
-        input.update(cx, |state, cx| state.set_value("", window, cx));
-        cx.notify();
-    }
-
-    /// Classify a single launch-option token against the whitelist. Returns
-    /// `true` when the token matches a known, applicable parameter.
-    fn is_option_recognized(&self, token: &str) -> bool {
-        let game_id = self.game_id.parse::<u32>().unwrap_or(0);
-        let breakdown = params::breakdown_launch_options(
-            token,
-            &self.system_info_full,
-            &self.system_info_full.distro,
-            game_id,
-        );
-        breakdown
-            .iter()
-            .any(|param| param.description != "Custom parameter")
-    }
-
-    /// Input entities need a Window to be created, which the constructor does
-    /// not have, so they are created lazily on first render.
-    fn ensure_inputs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.env_key_input.is_some() {
-            return;
-        }
-
-        let env_key = cx.new(|cx| InputState::new(window, cx).placeholder("KEY"));
-        let env_value = cx.new(|cx| InputState::new(window, cx).placeholder("value"));
-        let wrapper =
-            cx.new(|cx| InputState::new(window, cx).placeholder("e.g., mangohud, obs-gamecapture"));
-        let arg = cx.new(|cx| InputState::new(window, cx).placeholder("e.g., --fullscreen, -novid"));
-
-        self._subscriptions = vec![
-            cx.subscribe_in(&env_key, window, |this, _, event, window, cx| match event {
-                InputEvent::PressEnter { .. } => this.add_env_var(window, cx),
-                InputEvent::Change => cx.notify(),
-                _ => {}
-            }),
-            cx.subscribe_in(&env_value, window, |this, _, event, window, cx| match event {
-                InputEvent::PressEnter { .. } => this.add_env_var(window, cx),
-                InputEvent::Change => cx.notify(),
-                _ => {}
-            }),
-            cx.subscribe_in(&wrapper, window, |this, _, event, window, cx| match event {
-                InputEvent::PressEnter { .. } => this.add_wrapper(window, cx),
-                InputEvent::Change => cx.notify(),
-                _ => {}
-            }),
-            cx.subscribe_in(&arg, window, |this, _, event, window, cx| match event {
-                InputEvent::PressEnter { .. } => this.add_arg(window, cx),
-                InputEvent::Change => cx.notify(),
-                _ => {}
-            }),
-        ];
-
-        self.env_key_input = Some(env_key);
-        self.env_value_input = Some(env_value);
-        self.wrapper_input = Some(wrapper);
-        self.arg_input = Some(arg);
-    }
-
     fn show_conflict_dialog(
         &mut self,
         conflict: LaunchOptionsConflict,
@@ -792,12 +707,10 @@ impl GameEditView {
             dialog
                 .title("Launch Options Conflict Detected")
                 .w(px(560.))
-                .child(
-                    div().text_sm().child(
-                        "The launch options in Steam have been modified outside of ProtonBuddy. \
+                .child(div().text_sm().child(
+                    "The launch options in Steam have been modified outside of ProtonBuddy. \
                          Please choose which configuration to use:",
-                    ),
-                )
+                ))
                 .child(conflict_option_block(
                     "ProtonBuddy Configuration",
                     saved_options.clone(),
@@ -837,22 +750,29 @@ impl GameEditView {
         let key = spec.key;
 
         v_flex()
-            .w(px(340.))
+            .flex_1()
+            .min_w(px(240.))
+            .min_h(px(160.))
             .p_4()
             .gap_2()
-            .rounded_md()
             .border_1()
-            .border_color(if checked { theme.primary } else { theme.border })
+            .border_color(theme.border)
             .bg(if checked {
-                theme.primary.alpha(0.12)
+                theme.primary.alpha(0.1)
             } else {
-                theme.muted.alpha(0.3)
+                theme.popover
             })
             .child(
                 h_flex()
                     .justify_between()
                     .items_center()
-                    .child(div().font_weight(FontWeight::SEMIBOLD).child(spec.title))
+                    .child(
+                        div()
+                            .font_family(theme.mono_font_family.clone())
+                            .text_sm()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(spec.title),
+                    )
                     .child(
                         Switch::new(("toggle", key as usize))
                             .checked(checked)
@@ -872,17 +792,8 @@ impl GameEditView {
                 div()
                     .text_xs()
                     .font_family(theme.mono_font_family.clone())
-                    .text_color(theme.muted_foreground)
+                    .text_color(theme.accent_foreground)
                     .child(spec.launch_option),
-            )
-            .child(
-                div()
-                    .text_xs()
-                    .text_color(theme.muted_foreground)
-                    .child(format!(
-                        "Used by {} players and {} with a setup similar to yours",
-                        spec.users, spec.similar_setup
-                    )),
             )
             .when(!available, |this| {
                 this.child(
@@ -905,278 +816,150 @@ impl GameEditView {
             .map(|spec| self.render_toggle_card(spec, cx).into_any_element())
             .collect::<Vec<_>>();
 
+        let theme = cx.theme();
         v_flex()
             .gap_3()
-            .child(
-                div()
-                    .text_lg()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(title),
-            )
-            .child(h_flex().flex_wrap().gap_3().children(cards))
-    }
-
-    fn render_launch_options(&self, cx: &Context<Self>) -> impl IntoElement {
-        let theme = cx.theme();
-        let launch_options = self.composed_launch_options();
-
-        v_flex()
-            .gap_2()
             .p_4()
-            .rounded_md()
+            .bg(theme.popover)
             .border_1()
-            .border_color(theme.primary)
-            .child(
-                h_flex()
-                    .justify_between()
-                    .items_center()
-                    .child(
-                        div()
-                            .text_lg()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child("Launch Options"),
-                    )
-                    .child(
-                        div()
-                            .text_xs()
-                            .font_family(theme.mono_font_family.clone())
-                            .text_color(theme.muted_foreground)
-                            .child("ENV_VARS -> WRAPPERS -> %command% -> ARGS"),
-                    ),
-            )
+            .border_color(theme.border)
             .child(
                 div()
-                    .text_xs()
-                    .text_color(theme.muted_foreground)
-                    .child("GENERATED LAUNCH COMMAND"),
-            )
-            .child(
-                div()
-                    .p_3()
-                    .rounded_md()
-                    .bg(theme.muted)
+                    .text_lg()
                     .font_family(theme.mono_font_family.clone())
-                    .text_sm()
-                    .child(launch_options),
-            )
-    }
-
-    fn render_env_vars_column(&self, cx: &Context<Self>) -> impl IntoElement {
-        let theme = cx.theme();
-        let key_input = self.env_key_input.clone().expect("inputs initialized");
-        let value_input = self.env_value_input.clone().expect("inputs initialized");
-        let can_add = !key_input.read(cx).value().trim().is_empty()
-            && !value_input.read(cx).value().trim().is_empty();
-
-        let entries = self
-            .custom_env_vars
-            .iter()
-            .enumerate()
-            .map(|(ix, env)| {
-                let token = format!("{}={}", env.key, env.value);
-                let recognized = self.is_option_recognized(&token);
-                h_flex()
-                    .justify_between()
-                    .items_center()
-                    .p_1()
-                    .rounded_md()
-                    .bg(theme.muted.alpha(0.3))
-                    .child(
-                        div()
-                            .text_sm()
-                            .font_family(theme.mono_font_family.clone())
-                            .child(token),
-                    )
-                    .when(!recognized, |this| {
-                        this.child(
-                            Tag::warning()
-                                .small()
-                                .child("unverified"),
-                        )
-                    })
-                    .child(
-                        Button::new(("remove-env", ix))
-                            .label("x")
-                            .with_variant(ButtonVariant::Ghost)
-                            .xsmall()
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.custom_env_vars.remove(ix);
-                                cx.notify();
-                            })),
-                    )
-                    .into_any_element()
-            })
-            .collect::<Vec<_>>();
-
-        v_flex()
-            .w(px(320.))
-            .gap_2()
-            .child(
-                div()
-                    .text_sm()
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child("Environment Variables"),
+                    .child(title.to_ascii_uppercase()),
             )
-            .child(
-                v_flex()
-                    .gap_1()
-                    .p_2()
-                    .min_h(px(80.))
-                    .rounded_md()
-                    .border_1()
-                    .border_color(theme.border)
-                    .children(entries),
-            )
-            .child(
-                h_flex()
-                    .gap_1()
-                    .items_center()
-                    .child(div().flex_1().child(Input::new(&key_input)))
-                    .child(div().text_color(theme.muted_foreground).child("="))
-                    .child(div().flex_1().child(Input::new(&value_input)))
-                    .child(
-                        Button::new("add-env")
-                            .label("+")
-                            .with_variant(ButtonVariant::Primary)
-                            .small()
-                            .disabled(!can_add)
-                            .on_click(
-                                cx.listener(|this, _, window, cx| this.add_env_var(window, cx)),
-                            ),
-                    ),
-            )
+            .child(h_flex().items_start().flex_wrap().gap_3().children(cards))
     }
 
-    fn render_list_column(
-        &self,
-        kind: CustomListKind,
-        title: &'static str,
-        cx: &Context<Self>,
-    ) -> impl IntoElement {
+    fn render_vram_limit(&self, cx: &Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
-        let input = kind.input(self).clone();
-        let can_add = !input.read(cx).value().trim().is_empty();
-
-        let entries = kind
-            .items(self)
-            .iter()
-            .enumerate()
-            .map(|(ix, item)| {
-                let recognized = self.is_option_recognized(item);
-                h_flex()
-                    .justify_between()
-                    .items_center()
-                    .p_1()
-                    .rounded_md()
-                    .bg(theme.muted.alpha(0.3))
-                    .child(
-                        div()
-                            .text_sm()
-                            .font_family(theme.mono_font_family.clone())
-                            .child(item.clone()),
-                    )
-                    .when(!recognized, |this| {
-                        this.child(
-                            Tag::warning()
-                                .small()
-                                .child("unverified"),
-                        )
-                    })
-                    .child(
-                        Button::new((kind.remove_id_prefix(), ix))
-                            .label("x")
-                            .with_variant(ButtonVariant::Ghost)
-                            .xsmall()
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                kind.remove(this, ix);
-                                cx.notify();
-                            })),
-                    )
-                    .into_any_element()
-            })
-            .collect::<Vec<_>>();
-
-        v_flex()
-            .w(px(320.))
-            .gap_2()
-            .child(
-                div()
-                    .text_sm()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(title),
-            )
-            .child(
-                v_flex()
-                    .gap_1()
-                    .p_2()
-                    .min_h(px(80.))
-                    .rounded_md()
-                    .border_1()
-                    .border_color(theme.border)
-                    .children(entries),
-            )
-            .child(
-                h_flex()
-                    .gap_1()
-                    .items_center()
-                    .child(div().flex_1().child(Input::new(&input)))
-                    .child(
-                        Button::new(kind.add_id())
-                            .label("+")
-                            .with_variant(ButtonVariant::Primary)
-                            .small()
-                            .disabled(!can_add)
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                kind.add(this, window, cx);
-                            })),
-                    ),
-            )
-    }
-
-    fn render_custom_options(&self, cx: &Context<Self>) -> impl IntoElement {
-        let theme = cx.theme();
+        let view = cx.entity();
+        let mb = params::vram::reported_limit_mb(&self.custom_env_vars).unwrap_or(0);
+        let max = self.vram_max_mb.unwrap_or(0);
+        let step = u32::from(VRAM_STEP_MB);
+        let lower = mb.min(max).saturating_sub(1) / step * step;
+        let higher = ((mb.min(max) / step + 1) * step).min(max);
+        let label = if mb == 0 {
+            "Off (driver default)".to_string()
+        } else {
+            format!("{:.1} GiB", f64::from(mb) / 1024.)
+        };
 
         v_flex()
             .gap_3()
             .child(
                 div()
                     .text_lg()
+                    .font_family(theme.mono_font_family.clone())
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child("Custom Options"),
+                    .child("PERFORMANCE"),
             )
             .child(
-                div()
-                    .text_sm()
-                    .text_color(theme.muted_foreground)
-                    .child("Add your own environment variables, wrappers, and application arguments."),
-            )
-            .child(
-                h_flex()
-                    .flex_wrap()
-                    .items_start()
-                    .gap_4()
-                    .child(self.render_env_vars_column(cx).into_any_element())
+                v_flex()
+                    .p_4()
+                    .gap_3()
+                    .border_1()
+                    .border_color(theme.border)
+                    .bg(theme.popover)
                     .child(
-                        self.render_list_column(CustomListKind::Wrappers, "Wrappers", cx)
-                            .into_any_element(),
+                        h_flex()
+                            .justify_between()
+                            .gap_3()
+                            .child(
+                                div()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .child("Reported VRAM"),
+                            )
+                            .child(div().text_sm().child(label)),
                     )
                     .child(
-                        self.render_list_column(
-                            CustomListKind::Args,
-                            "Application Arguments",
-                            cx,
-                        )
-                        .into_any_element(),
+                        div()
+                            .text_sm()
+                            .text_color(theme.foreground)
+                            .child("Changes the VRAM reported to the game, not a hard allocation cap. Games may ignore it."),
+                    )
+                    .child(
+                        div()
+                            .child(Slider::new(&self.vram_slider).disabled(self.saving || max == 0))
+                            .on_children_prepainted(move |bounds, window, cx| {
+                                let Some(bounds) = bounds.first() else {
+                                    return;
+                                };
+                                view.update(cx, |view, cx| {
+                                    if view.vram_slider_width != bounds.size.width {
+                                        view.vram_slider_width = bounds.size.width;
+                                        // The slider records its track bounds during prepaint.
+                                        cx.on_next_frame(window, |_, _, cx| cx.notify());
+                                    }
+                                });
+                            }),
+                    )
+                    .child(
+                        h_flex()
+                            .justify_between()
+                            .text_sm()
+                            .text_color(theme.foreground)
+                            .child("Off")
+                            .child(match self.vram_max_mb {
+                                Some(max) => format!("{:.1} GiB", f64::from(max) / 1024.),
+                                None => "GPU VRAM unavailable".to_string(),
+                            }),
+                    )
+                    .child(
+                        h_flex()
+                            .flex_wrap()
+                            .gap_2()
+                            .child(
+                                Button::new("vram-decrease")
+                                    .label("-0.5 GiB")
+                                    .disabled(self.saving || mb == 0)
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.set_vram_limit(lower, cx);
+                                    })),
+                            )
+                            .child(
+                                Button::new("vram-increase")
+                                    .label("+0.5 GiB")
+                                    .disabled(self.saving || mb >= max)
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.set_vram_limit(higher, cx);
+                                    })),
+                            )
+                            .child(
+                                Button::new("vram-reset")
+                                    .label("Use driver default")
+                                    .disabled(self.saving || mb == 0)
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.set_vram_limit(0, cx);
+                                    })),
+                            ),
                     ),
             )
     }
 }
 
 impl gpui::EventEmitter<NavigateBack> for GameEditView {}
+impl gpui::EventEmitter<crate::ui::dlss_panel::DlssUpdated> for GameEditView {}
 
 impl Render for GameEditView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.ensure_inputs(window, cx);
+        params::vram::cap_reported_limit_mb(&mut self.custom_env_vars, self.vram_max_mb);
+        let projection = compose_launch_options(
+            &self.toggles,
+            &self.custom_env_vars,
+            &self.custom_wrappers,
+            &self.custom_args,
+        );
+        self.bottom.refresh(&projection);
+        let mb = params::vram::reported_limit_mb(&self.custom_env_vars).unwrap_or(0);
+        let value = vram_slider_value(mb, self.vram_max_mb.unwrap_or(0));
+        if (self.vram_slider.read(cx).value().start() - value).abs() > f32::EPSILON {
+            self.vram_slider
+                .update(cx, |slider, cx| slider.set_value(value, window, cx));
+        }
 
         // A pending conflict is surfaced via the root dialog layer; opening a
         // dialog mutates the Root entity, so defer it out of the render pass.
@@ -1194,23 +977,26 @@ impl Render for GameEditView {
 
         if self.loading {
             return v_flex()
-                .size_full()
+                .flex_1()
+                .min_w_0()
+                .h_full()
                 .p_8()
                 .child(div().text_color(muted_fg).child("Loading game..."))
                 .into_any_element();
         }
 
         if self.game_name.is_none() {
-            let error = self.error.clone().unwrap_or_else(|| "Game not found".to_string());
+            let error = self
+                .error
+                .clone()
+                .unwrap_or_else(|| "Game not found".to_string());
             return v_flex()
-                .size_full()
+                .flex_1()
+                .min_w_0()
+                .h_full()
                 .p_8()
                 .gap_4()
-                .child(
-                    div()
-                        .text_color(danger)
-                        .child(format!("Error: {error}")),
-                )
+                .child(div().text_color(danger).child(format!("Error: {error}")))
                 .child(
                     Button::new("back-error")
                         .label("<- Back to Games")
@@ -1221,41 +1007,58 @@ impl Render for GameEditView {
 
         let game_name = self.game_name.clone().unwrap_or_default();
         let saving = self.saving;
+        let dlss_busy = self.dlss_panel.read(cx).is_busy();
         let optimizing = self.optimizing;
 
         v_flex()
-            .id("game-edit-scroll")
-            .size_full()
-            .overflow_y_scroll()
-            .p_8()
-            .gap_6()
+            .flex_1()
+            .min_w_0()
+            .h_full()
             .child(
                 h_flex()
+                    .flex_shrink_0()
+                    .h(px(64.))
+                    .px_4()
                     .justify_between()
                     .items_center()
+                    .gap_3()
+                    .bg(theme.sidebar)
+                    .border_b_1()
+                    .border_color(border)
                     .child(
                         h_flex()
+                            .flex_1()
+                            .min_w_0()
                             .gap_3()
                             .items_center()
                             .child(
                                 Button::new("back")
                                     .label("<- Back")
                                     .with_variant(ButtonVariant::Secondary)
+                                    .disabled(saving || dlss_busy)
                                     .on_click(cx.listener(|_, _, _, cx| cx.emit(NavigateBack))),
                             )
                             .child(
                                 div()
-                                    .text_xl()
+                                    .min_w_0()
+                                    .truncate()
+                                    .text_lg()
+                                    .font_family(theme.mono_font_family.clone())
                                     .font_weight(FontWeight::BOLD)
                                     .child(game_name),
                             ),
                     )
                     .child(
                         h_flex()
+                            .flex_shrink_0()
                             .gap_2()
                             .child(
                                 Button::new("optimize")
-                                    .label(if optimizing { "Optimizing..." } else { "Optimize" })
+                                    .label(if optimizing {
+                                        "Optimizing..."
+                                    } else {
+                                        "Optimize"
+                                    })
                                     .loading(optimizing)
                                     .on_click(cx.listener(|this, _, _, cx| this.optimize(cx))),
                             )
@@ -1263,204 +1066,74 @@ impl Render for GameEditView {
                                 Button::new("save")
                                     .label(if saving { "Saving..." } else { "Save" })
                                     .with_variant(ButtonVariant::Primary)
+                                    .text_color(theme.primary_foreground)
                                     .loading(saving)
+                                    .disabled(saving || dlss_busy)
                                     .on_click(cx.listener(|this, _, _, cx| this.save(cx))),
                             ),
                     ),
             )
             .child(
-                h_flex()
-                    .gap_2()
-                    .pb_2()
-                    .border_b_1()
-                    .border_color(border)
+                v_flex()
+                    .id("game-edit-scroll")
+                    .flex_1()
+                    .min_w_0()
+                    .min_h(px(0.))
+                    .overflow_y_scroll()
+                    .p_4()
+                    .gap_4()
                     .child(
-                        Button::new("tab-configuration")
-                            .label("Configuration")
-                            .with_variant(ButtonVariant::Primary),
+                        h_flex()
+                            .gap_2()
+                            .pb_2()
+                            .border_b_1()
+                            .border_color(border)
+                            .child(
+                                Button::new("tab-configuration")
+                                    .label("Configuration")
+                                    .with_variant(ButtonVariant::Primary),
+                            )
+                            .child(
+                                Button::new("tab-performance")
+                                    .label("Performance")
+                                    .disabled(true),
+                            ),
+                    )
+                    .when_some(self.error.clone(), |this, error| {
+                        this.child(div().p_3().bg(danger).text_color(danger_fg).child(error))
+                    })
+                    .child(
+                        self.render_toggle_section("Graphics", GRAPHICS_SPECS, cx)
+                            .into_any_element(),
                     )
                     .child(
-                        Button::new("tab-performance")
-                            .label("Performance")
-                            .disabled(true),
-                    ),
-            )
-            .when_some(self.error.clone(), |this, error| {
-                this.child(
-                    div()
-                        .p_3()
-                        .rounded_md()
-                        .bg(danger)
-                        .text_color(danger_fg)
-                        .child(error),
-                )
-            })
-            .child(
-                self.render_toggle_section("Boosters", BOOSTER_SPECS, cx)
-                    .into_any_element(),
-            )
-            .child(
-                self.render_toggle_section("Graphics", GRAPHICS_SPECS, cx)
-                    .into_any_element(),
-            )
-            .child(self.render_launch_options(cx).into_any_element())
-            .child(self.render_custom_options(cx).into_any_element())
-            .when_some(self.optimize_result.clone(), |this, text| {
-                this.child(
-                    v_flex()
-                        .gap_2()
-                        .p_4()
-                        .rounded_md()
-                        .border_1()
-                        .border_color(border)
-                        .child(
-                            div()
-                                .text_lg()
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .child("Optimization Suggestions"),
+                        self.render_toggle_section("Boosters", BOOSTER_SPECS, cx)
+                            .into_any_element(),
+                    )
+                    .child(self.dlss_panel.clone())
+                    .child(self.render_vram_limit(cx).into_any_element())
+                    .child(self.render_launch_options(cx).into_any_element())
+                    .child(self.render_custom_options(cx).into_any_element())
+                    .when_some(self.optimize_result.clone(), |this, text| {
+                        this.child(
+                            v_flex()
+                                .gap_2()
+                                .p_4()
+                                .border_1()
+                                .border_color(border)
+                                .child(
+                                    div()
+                                        .text_lg()
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .child("Optimization Suggestions"),
+                                )
+                                .child(div().text_sm().text_color(muted_fg).child(text)),
                         )
-                        .child(
-                            div()
-                                .text_sm()
-                                .text_color(muted_fg)
-                                .child(text),
-                        ),
-                )
-            })
+                    }),
+            )
             .into_any_element()
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn toggles(
-        game_mode: bool,
-        async_compute: bool,
-        disable_esync: bool,
-        force_vulkan: bool,
-        force_opengl: bool,
-        nvidia_api: bool,
-    ) -> GameConfigurationToggles {
-        GameConfigurationToggles {
-            game_mode,
-            async_compute,
-            disable_esync,
-            force_vulkan,
-            force_opengl,
-            nvidia_api,
-        }
-    }
-
-    fn env(key: &str, value: &str) -> EnvVarEntry {
-        EnvVarEntry {
-            key: key.to_string(),
-            value: value.to_string(),
-        }
-    }
-
-    #[test]
-    fn compose_launch_options_gamemode_and_async() {
-        let t = toggles(true, true, false, false, false, false);
-        assert_eq!(
-            compose_launch_options(&t, &[], &[], &[]),
-            "DXVK_ASYNC=1 gamemoderun %command%"
-        );
-    }
-
-    #[test]
-    fn compose_launch_options_full_ordering() {
-        // ENV_VARS (toggles, then custom) -> WRAPPERS -> %command% -> ARGS
-        let t = toggles(true, true, true, false, true, true);
-        let env_vars = vec![env("MANGOHUD", "1")];
-        let wrappers = vec!["obs-gamecapture".to_string()];
-        let args = vec!["--fullscreen".to_string(), "-novid".to_string()];
-        assert_eq!(
-            compose_launch_options(&t, &env_vars, &wrappers, &args),
-            "DXVK_ASYNC=1 PROTON_NO_ESYNC=1 PROTON_USE_WINED3D=1 PROTON_ENABLE_NVAPI=1 \
-             MANGOHUD=1 gamemoderun obs-gamecapture %command% --fullscreen -novid"
-        );
-    }
-
-    #[test]
-    fn compose_launch_options_empty_is_command_only() {
-        let t = GameConfigurationToggles::default();
-        assert_eq!(compose_launch_options(&t, &[], &[], &[]), "%command%");
-    }
-
-    #[test]
-    fn parse_launch_options_recovers_env_var_gamemode_and_arg() {
-        let (t, env_vars, wrappers, args) =
-            parse_launch_options("MANGOHUD=1 gamemoderun %command% --fullscreen");
-        assert!(t.game_mode);
-        assert!(!t.async_compute);
-        assert!(!t.disable_esync);
-        assert!(!t.force_vulkan);
-        assert!(!t.force_opengl);
-        assert!(!t.nvidia_api);
-        assert_eq!(env_vars.len(), 1);
-        assert_eq!(env_vars[0].key, "MANGOHUD");
-        assert_eq!(env_vars[0].value, "1");
-        assert!(wrappers.is_empty());
-        assert_eq!(args, vec!["--fullscreen".to_string()]);
-    }
-
-    #[test]
-    fn parse_launch_options_skips_presets_keeps_custom() {
-        let (t, env_vars, wrappers, args) = parse_launch_options(
-            "DXVK_ASYNC=1 PROTON_USE_WINED3D=0 FOO=bar=baz mangohud gamemoderun %command% -novid",
-        );
-        assert!(t.async_compute);
-        assert!(t.force_vulkan);
-        assert!(!t.force_opengl);
-        assert!(t.game_mode);
-        assert_eq!(env_vars.len(), 1);
-        assert_eq!(env_vars[0].key, "FOO");
-        assert_eq!(env_vars[0].value, "bar=baz");
-        assert_eq!(wrappers, vec!["mangohud".to_string()]);
-        assert_eq!(args, vec!["-novid".to_string()]);
-    }
-
-    #[test]
-    fn parse_launch_options_without_command_placeholder() {
-        // Mirrors the Vue early return: only toggles are recovered.
-        let (t, env_vars, wrappers, args) = parse_launch_options("PROTON_NO_ESYNC=1");
-        assert!(t.disable_esync);
-        assert!(env_vars.is_empty());
-        assert!(wrappers.is_empty());
-        assert!(args.is_empty());
-    }
-
-    #[test]
-    fn parse_launch_options_roundtrips_through_compose() {
-        let t = toggles(true, false, true, true, false, true);
-        let env_vars = vec![env("MANGOHUD", "1")];
-        let wrappers = vec!["mangohud".to_string()];
-        let args = vec!["--fullscreen".to_string()];
-        let composed = compose_launch_options(&t, &env_vars, &wrappers, &args);
-        let (pt, penv, pwrappers, pargs) = parse_launch_options(&composed);
-        assert_eq!(
-            composed,
-            compose_launch_options(&pt, &penv, &pwrappers, &pargs)
-        );
-    }
-
-    #[test]
-    fn apply_toggle_enforces_vulkan_opengl_exclusivity() {
-        let mut t = GameConfigurationToggles::default();
-        apply_toggle(&mut t, ToggleKey::ForceVulkan, true);
-        assert!(t.force_vulkan);
-        assert!(!t.force_opengl);
-
-        apply_toggle(&mut t, ToggleKey::ForceOpengl, true);
-        assert!(!t.force_vulkan);
-        assert!(t.force_opengl);
-
-        // Turning a toggle off never clears the other one.
-        apply_toggle(&mut t, ToggleKey::ForceVulkan, true);
-        apply_toggle(&mut t, ToggleKey::ForceOpengl, false);
-        assert!(t.force_vulkan);
-        assert!(!t.force_opengl);
-    }
-}
+mod tests;

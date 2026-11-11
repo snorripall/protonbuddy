@@ -1,13 +1,8 @@
 use std::collections::HashMap;
 
 lazy_static! {
-    pub static ref GAME_OPTIMIZATIONS: HashMap<u32, &'static str> = {
-        let mut m = HashMap::new();
-        // Example: Game ID 12345 needs windowed mode
-        m.insert(12345, "-windowed -w 1920 -h 1080");
-        // Add more based on research
-        m
-    };
+    // Retained public compatibility table; no unsourced game-specific rules.
+    pub static ref GAME_OPTIMIZATIONS: HashMap<u32, &'static str> = HashMap::new();
 }
 
 lazy_static! {

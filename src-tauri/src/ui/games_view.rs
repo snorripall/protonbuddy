@@ -7,7 +7,7 @@ use gpui::{
     prelude::*, px,
 };
 use gpui_component::{
-    ActiveTheme, Sizable,
+    ActiveTheme, Disableable, Icon, IconName,
     button::{Button, ButtonVariant, ButtonVariants},
 };
 use protonbuddy_lib::models::Game;
@@ -16,9 +16,6 @@ use protonbuddy_lib::models::Game;
 pub struct OpenGameEdit {
     pub game: Game,
 }
-
-const CARD_WIDTH: f32 = 320.0;
-const CARD_HEIGHT: f32 = CARD_WIDTH * 9.0 / 16.0;
 
 /// Fetch state for a game's cover art.
 enum CoverState {
@@ -101,15 +98,20 @@ impl GamesView {
         }
     }
 
-    fn render_game_card(&self, game: &Game, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render_game_card(
+        &self,
+        game: &Game,
+        width: f32,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let (border, accent, muted, muted_foreground, accent_foreground) = {
             let theme = cx.theme();
             (
                 theme.border,
-                theme.accent,
-                theme.muted,
+                theme.primary,
+                theme.group_box,
                 theme.muted_foreground,
-                theme.accent_foreground,
+                theme.primary_foreground,
             )
         };
 
@@ -117,6 +119,7 @@ impl GamesView {
         let card_game = game.clone();
         let button_game = game.clone();
         let placeholder_name = name.clone();
+        let app_id = game.id.parse::<u32>().ok().filter(|id| *id != 0);
 
         let optimized = game
             .launch_options
@@ -135,9 +138,9 @@ impl GamesView {
         };
 
         let (badge_bg, badge_fg, badge_label) = if optimized {
-            (accent, accent_foreground, "Optimized")
+            (accent, accent_foreground, "CONFIGURED")
         } else {
-            (muted, muted_foreground, "Unoptimized")
+            (muted, muted_foreground, "NEEDS SETUP")
         };
 
         let playtime = game
@@ -146,12 +149,13 @@ impl GamesView {
 
         div()
             .id(SharedString::from(format!("game-card-{}", game.id)))
-            .w(px(CARD_WIDTH))
+            .w(px(width))
+            .flex_shrink_0()
+            .bg(cx.theme().group_box)
             .flex()
             .flex_col()
             .border_1()
             .border_color(border)
-            .rounded_lg()
             .overflow_hidden()
             .cursor_pointer()
             .hover(|card| card.border_color(accent))
@@ -163,7 +167,7 @@ impl GamesView {
             .child(
                 div()
                     .w_full()
-                    .h(px(CARD_HEIGHT))
+                    .h(px(width * 9. / 16.))
                     .bg(muted)
                     .relative()
                     .child(cover_content)
@@ -171,12 +175,12 @@ impl GamesView {
                         div()
                             .absolute()
                             .top_2()
-                            .left_2()
+                            .right_2()
                             .px_2()
                             .py_0p5()
-                            .rounded(px(4.0))
                             .bg(badge_bg)
                             .text_xs()
+                            .font_family(cx.theme().mono_font_family.clone())
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(badge_fg)
                             .child(badge_label),
@@ -185,8 +189,8 @@ impl GamesView {
             .child(
                 div()
                     .flex()
-                    .flex_row()
-                    .items_center()
+                    .flex_col()
+                    .h(px(144.))
                     .justify_between()
                     .gap_2()
                     .p_3()
@@ -200,23 +204,81 @@ impl GamesView {
                             .child(
                                 div()
                                     .truncate()
+                                    .font_family(cx.theme().mono_font_family.clone())
+                                    .text_lg()
                                     .font_weight(FontWeight::MEDIUM)
                                     .child(name),
                             )
                             .children(playtime.map(|text| {
                                 div().text_xs().text_color(muted_foreground).child(text)
-                            })),
+                            }))
+                            .child(
+                                div().text_xs().text_color(muted_foreground).child(
+                                    div()
+                                        .flex()
+                                        .flex_col()
+                                        .gap_1()
+                                        .child(
+                                            div().flex().child(
+                                                gpui_component::tag::Tag::new().child(
+                                                    game.dlss
+                                                        .as_ref()
+                                                        .map(|info| info.overview_label())
+                                                        .unwrap_or_else(|| {
+                                                            "DLSS not scanned".to_owned()
+                                                        }),
+                                                ),
+                                            ),
+                                        )
+                                        .when_some(
+                                            game.dlss
+                                                .as_ref()
+                                                .filter(|info| !info.libraries.is_empty()),
+                                            |view, info| {
+                                                view.child(format!(
+                                                    "Saved mode: {}",
+                                                    info.mode.label()
+                                                ))
+                                            },
+                                        ),
+                                ),
+                            ),
                     )
                     .child(
-                        Button::new(SharedString::from(format!("edit-{}", game.id)))
-                            .label("Edit")
-                            .small()
-                            .with_variant(ButtonVariant::Primary)
-                            .on_click(cx.listener(move |_, _, _, cx| {
-                                cx.emit(OpenGameEdit {
-                                    game: button_game.clone(),
-                                });
-                            })),
+                        div()
+                            .w_full()
+                            .flex()
+                            .items_center()
+                            .gap_1p5()
+                            .child(
+                                Button::new(SharedString::from(format!("launch-{}", game.id)))
+                                    .label("LAUNCH")
+                                    .icon(Icon::default().path("icons/play.svg"))
+                                    .flex_1()
+                                    .min_w_0()
+                                    .font_family(cx.theme().mono_font_family.clone())
+                                    .with_variant(ButtonVariant::Primary)
+                                    .text_color(cx.theme().primary_foreground)
+                                    .disabled(app_id.is_none())
+                                    .tooltip(format!("Launch {} in Steam", game.name))
+                                    .on_click(cx.listener(move |_, _, _, cx| {
+                                        cx.stop_propagation();
+                                        if let Some(app_id) = app_id {
+                                            cx.open_url(&format!("steam://rungameid/{app_id}"));
+                                        }
+                                    })),
+                            )
+                            .child(
+                                Button::new(SharedString::from(format!("edit-{}", game.id)))
+                                    .icon(IconName::Settings2)
+                                    .tooltip(format!("Configure {}", game.name))
+                                    .on_click(cx.listener(move |_, _, _, cx| {
+                                        cx.stop_propagation();
+                                        cx.emit(OpenGameEdit {
+                                            game: button_game.clone(),
+                                        });
+                                    })),
+                            ),
                     ),
             )
     }
@@ -229,11 +291,7 @@ impl GamesView {
             .items_center()
             .justify_center()
             .p_4()
-            .child(
-                div()
-                    .text_color(muted_foreground)
-                    .child(text.into()),
-            )
+            .child(div().text_color(muted_foreground).child(text.into()))
     }
 }
 
@@ -256,13 +314,20 @@ fn cover_placeholder(name: &str, foreground: gpui::Hsla) -> impl IntoElement {
 impl gpui::EventEmitter<OpenGameEdit> for GamesView {}
 
 impl Render for GamesView {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let (muted_foreground, danger) = {
             let theme = cx.theme();
             (theme.muted_foreground, theme.danger)
         };
 
-        let state = self.games_store.read(cx).state.clone();
+        let (state, scanning, scan_error) = {
+            let store = self.games_store.read(cx);
+            (
+                store.state.clone(),
+                store.scanning,
+                store.scan_error.clone(),
+            )
+        };
 
         let subtitle = match &state {
             LoadState::Loaded(games) => {
@@ -274,12 +339,12 @@ impl Render for GamesView {
         let content = match &state {
             LoadState::Idle => self
                 .render_message(
-                    "Ready to scan. Click Refresh to scan your Steam libraries.",
+                    "Discovering your installed Steam games automatically...",
                     cx,
                 )
                 .into_any_element(),
             LoadState::Loading => self
-                .render_message("Loading games...", cx)
+                .render_message("Scanning Steam libraries automatically...", cx)
                 .into_any_element(),
             LoadState::Error(error) => div()
                 .flex_1()
@@ -301,15 +366,21 @@ impl Render for GamesView {
                 .into_any_element(),
             LoadState::Loaded(games) => {
                 self.ensure_covers(games, cx);
+                let available = (f32::from(window.viewport_size().width) - 220. - 32.).max(1.);
+                let columns = ((available + 16.) / 300.).floor().max(1.);
+                let width = ((available - (columns - 1.) * 16.) / columns).max(1.);
                 let cards = games
                     .iter()
-                    .map(|game| self.render_game_card(game, cx).into_any_element())
+                    .map(|game| self.render_game_card(game, width, cx).into_any_element())
                     .collect::<Vec<_>>();
                 div()
                     .id("games-grid-scroll")
                     .flex_1()
+                    .min_h_0()
                     .flex()
                     .flex_wrap()
+                    .items_start()
+                    .content_start()
                     .gap_4()
                     .overflow_y_scroll()
                     .children(cards)
@@ -318,46 +389,61 @@ impl Render for GamesView {
         };
 
         div()
-            .size_full()
+            .flex_1()
+            .min_w_0()
+            .h_full()
             .flex()
             .flex_col()
-            .p_4()
-            .gap_4()
             .child(
                 div()
                     .flex()
                     .flex_row()
-                    .items_start()
+                    .items_center()
                     .justify_between()
+                    .h(px(64.))
+                    .flex_shrink_0()
+                    .px_4()
+                    .border_b_1()
+                    .border_color(cx.theme().border)
                     .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap_1()
-                            .child(
-                                div()
-                                    .text_xl()
-                                    .font_weight(FontWeight::BOLD)
-                                    .child("Games"),
-                            )
-                            .child(
-                                div()
-                                    .text_sm()
-                                    .text_color(muted_foreground)
-                                    .child(subtitle),
-                            ),
+                        div().flex().flex_col().gap_1().child(
+                            div()
+                                .font_family(cx.theme().mono_font_family.clone())
+                                .text_lg()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child("GAMES LIBRARY"),
+                        ),
                     )
-                    .child(
-                        Button::new("refresh-games")
-                            .label("Refresh")
-                            .with_variant(ButtonVariant::Primary)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.games_store.update(cx, |store, cx| {
-                                    store.load(true, cx).detach();
-                                });
-                            })),
-                    ),
+                    .when(scanning, |view| {
+                        view.child(gpui_component::tag::Tag::new().child("Scanning automatically"))
+                    }),
             )
-            .child(content)
+            .child(
+                div()
+                    .px_4()
+                    .py_3()
+                    .text_xs()
+                    .font_family(cx.theme().mono_font_family.clone())
+                    .text_color(muted_foreground)
+                    .child(subtitle),
+            )
+            .when_some(scan_error, |view, error| {
+                view.child(
+                    div()
+                        .text_sm()
+                        .text_color(danger)
+                        .child(format!("Automatic scan failed: {error}")),
+                )
+            })
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_h_0()
+                    .p_4()
+                    .pt_0()
+                    .child(content),
+            )
     }
 }

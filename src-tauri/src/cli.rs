@@ -75,7 +75,7 @@ fn print_game_table(games: &[Game]) {
         return;
     }
     println!(
-        "{:<10} {:<35} {:<35} {:>12} {:>10} {:<30}",
+        "{:<10} {:<35} {:<35} {:>12} {:>10} {:<30} DLSS",
         "ID", "Name", "Path", "Size", "Playtime", "Launch Options"
     );
     println!(
@@ -88,13 +88,17 @@ fn print_game_table(games: &[Game]) {
         let opts = game.launch_options.as_deref().unwrap_or("N/A").to_string();
         let opts_trunc = truncate(&opts, 30);
         println!(
-            "{:<10} {:<35} {:<35} {:>12} {:>10} {:<30}",
+            "{:<10} {:<35} {:<35} {:>12} {:>10} {:<30} {}",
             &game.id,
             name,
             path,
             human_size(game.size_on_disk),
             human_playtime(game.playtime_minutes),
-            opts_trunc
+            opts_trunc,
+            game.dlss
+                .as_ref()
+                .map(|info| info.summary())
+                .unwrap_or_else(|| "DLSS: not scanned".to_string())
         );
     }
 }

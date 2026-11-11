@@ -1,6 +1,10 @@
-use crate::models::{Game, LaunchOptionsConflict};
+use crate::models::LaunchOptionsConflict;
 use crate::{config, performance, steam};
-use std::path::Path;
+
+mod scan;
+pub use scan::{
+    cli_scan_games, cli_scan_games_fresh, cli_scan_games_with_cache, test_macos_scan_games,
+};
 
 pub fn save_launch_options_to_vdf(game_id: &str, launch_options: &str) -> Result<(), String> {
     let steam_path =
@@ -32,6 +36,13 @@ fn update_launch_options_in_vdf(
     game_id: &str,
     launch_options: &str,
 ) -> Result<String, String> {
+    let escaped_options = launch_options
+        .replace('\\', "\\\\")
+        .replace('"', "\\\"")
+        .replace('\n', "\\n")
+        .replace('\r', "\\r")
+        .replace('\t', "\\t");
+    let launch_options_entry = format!("\"LaunchOptions\"\t\"{escaped_options}\"");
     let software_start = content
         .find("\"Software\"")
         .ok_or_else(|| "Software section not found in VDF".to_string())?;
@@ -82,9 +93,9 @@ fn update_launch_options_in_vdf(
     let apps_section = &content[apps_block_start..apps_block_end];
 
     let updated_apps_section = if game_re.is_match(apps_section) {
-        update_existing_game_launch_options(apps_section, game_id, launch_options)?
+        update_existing_game_launch_options(apps_section, game_id, &launch_options_entry)?
     } else {
-        add_new_game_launch_options(apps_section, game_id, launch_options)?
+        add_new_game_launch_options(apps_section, game_id, &launch_options_entry)?
     };
 
     let mut result = String::with_capacity(content.len());
@@ -98,7 +109,7 @@ fn update_launch_options_in_vdf(
 fn update_existing_game_launch_options(
     apps_section: &str,
     game_id: &str,
-    launch_options: &str,
+    launch_options_entry: &str,
 ) -> Result<String, String> {
     let game_pattern = format!(r#"\"{}\"\s*\{{"#, regex::escape(game_id));
     let game_re = regex::Regex::new(&game_pattern).map_err(|e| e.to_string())?;
@@ -130,21 +141,17 @@ fn update_existing_game_launch_options(
     let game_block_end = game_block_end.ok_or_else(|| "Could not find end of game block")?;
     let game_block = &apps_section[game_block_start..game_block_end];
 
-    let launch_options_pattern = r#""LaunchOptions"\s*"[^"]*""#;
+    let launch_options_pattern = r#""LaunchOptions"\s*"(?:\\.|[^"\\])*""#;
     let launch_options_re = regex::Regex::new(launch_options_pattern).map_err(|e| e.to_string())?;
 
     let updated_game_block = if launch_options_re.is_match(game_block) {
-        let new_launch_options = format!("\"LaunchOptions\"\t\"{}\"", launch_options);
         launch_options_re
-            .replace(game_block, new_launch_options.as_str())
+            .replace(game_block, regex::NoExpand(launch_options_entry))
             .to_string()
     } else {
         let mut new_block = game_block.to_string();
         let insert_pos = new_block.trim_end().len();
-        new_block.insert_str(
-            insert_pos,
-            &format!("\n\t\t\t\t\"LaunchOptions\"\t\"{}\"", launch_options),
-        );
+        new_block.insert_str(insert_pos, &format!("\n\t\t\t\t{launch_options_entry}"));
         new_block
     };
 
@@ -159,12 +166,10 @@ fn update_existing_game_launch_options(
 fn add_new_game_launch_options(
     apps_section: &str,
     game_id: &str,
-    launch_options: &str,
+    launch_options_entry: &str,
 ) -> Result<String, String> {
-    let new_game_entry = format!(
-        "\n\t\t\t\"{}\"\n\t\t\t{{\n\t\t\t\t\"LaunchOptions\"\t\"{}\"\n\t\t\t}}",
-        game_id, launch_options
-    );
+    let new_game_entry =
+        format!("\n\t\t\t\"{game_id}\"\n\t\t\t{{\n\t\t\t\t{launch_options_entry}\n\t\t\t}}");
 
     let insert_pos = apps_section.trim_end().len() - 1;
 
@@ -176,81 +181,8 @@ fn add_new_game_launch_options(
     Ok(result)
 }
 
-pub fn cli_scan_games() -> Result<Vec<Game>, String> {
-    cli_scan_games_with_cache(false)
-}
-
-/// Scan for games without using cache - always returns fresh data
-/// Used by CLI to show current game list
-pub fn cli_scan_games_fresh() -> Result<Vec<Game>, String> {
-    let steam_path = steam::detect_steam_path();
-    let games = if let Some(steam_path) = steam_path {
-        steam::gather_game_info(&steam_path)
-            .map_err(|e| format!("Failed to gather game info: {}", e))?
-    } else {
-        // Fall back to fixtures for development/testing
-        println!("No Steam installation found, using test fixtures...");
-        let fixtures_path = Path::new("tests/fixtures");
-        if fixtures_path.exists() {
-            steam::gather_game_info(fixtures_path)
-                .map_err(|e| format!("Failed to gather game info from fixtures: {}", e))?
-        } else {
-            return Err("Steam path not found and no test fixtures available".to_string());
-        }
-    };
-
-    // Update cache in background for GUI
-    let games_for_cache = games.clone();
-    std::thread::spawn(move || {
-        if let Ok(conn) = performance::init_db() {
-            if let Err(e) = performance::save_games_cache(&conn, &games_for_cache) {
-                eprintln!("Warning: Failed to save games cache: {}", e);
-            }
-        }
-    });
-
-    Ok(games)
-}
-
-pub fn cli_scan_games_with_cache(force_refresh: bool) -> Result<Vec<Game>, String> {
-    // Always do a fresh scan to get filtered results
-    // Cache is updated in background for other components that might need it
-    let _ = force_refresh;
-    let steam_path = steam::detect_steam_path();
-    let games = if let Some(steam_path) = steam_path {
-        steam::gather_game_info(&steam_path)
-            .map_err(|e| format!("Failed to gather game info: {}", e))?
-    } else {
-        // Fall back to fixtures for development/testing
-        println!("No Steam installation found, using test fixtures...");
-        let fixtures_path = Path::new("tests/fixtures");
-        if fixtures_path.exists() {
-            steam::gather_game_info(fixtures_path)
-                .map_err(|e| format!("Failed to gather game info from fixtures: {}", e))?
-        } else {
-            return Err("Steam path not found and no test fixtures available".to_string());
-        }
-    };
-
-    // Update cache in background for other operations
-    let games_for_cache = games.clone();
-    std::thread::spawn(move || {
-        if let Ok(conn) = performance::init_db() {
-            if let Err(e) = performance::save_games_cache(&conn, &games_for_cache) {
-                eprintln!("Warning: Failed to save games cache: {}", e);
-            }
-        }
-    });
-
-    Ok(games)
-}
-
 pub fn cli_optimize_game(game_id: &str) -> Result<String, String> {
     crate::optimization::optimize_game(game_id.to_string()).map_err(|e| e.to_string())
-}
-
-pub fn test_macos_scan_games() -> Result<Vec<Game>, String> {
-    steam::test_gather_macos_games().map_err(|e| format!("macOS test scan failed: {}", e))
 }
 
 pub fn check_launch_options_conflict(
@@ -329,5 +261,43 @@ mod tests {
         assert!(updated.contains("\"12345\""));
         assert!(updated.contains("mangohud %command%"));
         assert!(updated.contains("gamemoderun %command%"));
+    }
+
+    #[test]
+    fn quoted_launch_options_roundtrip_for_existing_and_new_games() {
+        let options = r#"PROTON_LOG=1 DXVK_CONFIG="dxgi.maxDeviceMemory = 9216; dxgi.maxFrameRate = 60" %command% --label "$1" --path "C:\Games""#;
+        let tmp = TempDir::new().unwrap();
+        let path = tmp.path().join("localconfig.vdf");
+        for game_id in ["2379780", "12345"] {
+            let updated = update_launch_options_in_vdf(SAMPLE_VDF, game_id, options).unwrap();
+            std::fs::write(&path, updated).unwrap();
+
+            let parsed = crate::steam::parse_launch_options(&path).unwrap();
+
+            assert_eq!(parsed.get(game_id).map(String::as_str), Some(options));
+        }
+    }
+
+    #[test]
+    fn replacing_quoted_launch_options_removes_the_entire_previous_value() {
+        let original = r#"DXVK_CONFIG="dxgi.maxDeviceMemory = 9216" %command% --label "$1""#;
+        let updated = update_launch_options_in_vdf(SAMPLE_VDF, "2379780", original).unwrap();
+        let tmp = TempDir::new().unwrap();
+        let path = tmp.path().join("localconfig.vdf");
+
+        let updated =
+            update_launch_options_in_vdf(&updated, "2379780", "PROTON_LOG=1 %command%").unwrap();
+        std::fs::write(&path, updated).unwrap();
+        let parsed = crate::steam::parse_launch_options(&path).unwrap();
+
+        assert_eq!(
+            parsed.get("2379780").map(String::as_str),
+            Some("PROTON_LOG=1 %command%")
+        );
+        assert!(
+            !std::fs::read_to_string(path)
+                .unwrap()
+                .contains("maxDeviceMemory")
+        );
     }
 }

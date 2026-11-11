@@ -107,7 +107,7 @@ impl PerformanceView {
 
     fn rescan_games(&mut self, cx: &mut Context<Self>) {
         self.games_store.update(cx, |store, cx| {
-            store.load(true, cx).detach();
+            store.load(cx).detach();
         });
     }
 
@@ -160,11 +160,12 @@ impl PerformanceView {
                 let click_id = id.clone();
                 let click_name = name.clone();
                 div()
-                    .id(ElementId::Name(SharedString::from(format!("perf-game-{id}"))))
+                    .id(ElementId::Name(SharedString::from(format!(
+                        "perf-game-{id}"
+                    ))))
                     .w_full()
                     .px_2()
                     .py_1p5()
-                    .rounded_sm()
                     .cursor_pointer()
                     .text_sm()
                     .whitespace_nowrap()
@@ -215,19 +216,15 @@ impl PerformanceView {
                     .child(Scrollbar::vertical(&self.games_scroll)),
             )
             .child(
-                div()
-                    .p_2()
-                    .border_t_1()
-                    .border_color(theme.border)
-                    .child(
-                        Button::new("perf-rescan")
-                            .label("Rescan Games")
-                            .with_variant(ButtonVariant::Secondary)
-                            .w_full()
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.rescan_games(cx);
-                            })),
-                    ),
+                div().p_2().border_t_1().border_color(theme.border).child(
+                    Button::new("perf-rescan")
+                        .label("Rescan Games")
+                        .with_variant(ButtonVariant::Secondary)
+                        .w_full()
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.rescan_games(cx);
+                        })),
+                ),
             )
     }
 
@@ -256,9 +253,7 @@ impl PerformanceView {
                     })
                     .child(title.into()),
             )
-            .children(subtitle.map(|s| {
-                div().text_xs().text_color(theme.muted_foreground).child(s)
-            }))
+            .children(subtitle.map(|s| div().text_xs().text_color(theme.muted_foreground).child(s)))
     }
 
     fn render_changes(&self, changes: &[Change], cx: &mut Context<Self>) -> impl IntoElement {
@@ -329,7 +324,6 @@ impl PerformanceView {
             .min_h(px(0.))
             .border_1()
             .border_color(theme.border)
-            .rounded_md()
             .overflow_hidden()
             .child(
                 div()
@@ -362,18 +356,19 @@ impl PerformanceView {
                                     let Some(entry) = entries.get(i) else {
                                         continue;
                                     };
-                                    let text_cell = |text: SharedString, width: Option<f32>, dim: bool| {
-                                        let cell = div()
-                                            .px_2()
-                                            .whitespace_nowrap()
-                                            .truncate()
-                                            .when(dim, |d| d.text_color(muted))
-                                            .child(text);
-                                        match width {
-                                            Some(w) => cell.w(px(w)).flex_shrink_0(),
-                                            None => cell.flex_1().min_w(px(0.)),
-                                        }
-                                    };
+                                    let text_cell =
+                                        |text: SharedString, width: Option<f32>, dim: bool| {
+                                            let cell = div()
+                                                .px_2()
+                                                .whitespace_nowrap()
+                                                .truncate()
+                                                .when(dim, |d| d.text_color(muted))
+                                                .child(text);
+                                            match width {
+                                                Some(w) => cell.w(px(w)).flex_shrink_0(),
+                                                None => cell.flex_1().min_w(px(0.)),
+                                            }
+                                        };
                                     rows.push(
                                         div()
                                             .flex()
@@ -491,7 +486,6 @@ impl PerformanceView {
                             .h(px(CHART_HEIGHT))
                             .border_1()
                             .border_color(theme.border)
-                            .rounded_md()
                             .p_2()
                             .child(
                                 LineChart::new(points)
@@ -552,7 +546,9 @@ impl Render for PerformanceView {
         };
 
         div()
-            .size_full()
+            .flex_1()
+            .min_w_0()
+            .h_full()
             .flex()
             .flex_row()
             .child(self.render_selector(cx))
@@ -567,16 +563,13 @@ impl Render for PerformanceView {
                     .gap_2()
                     .child(
                         div()
-                            .text_xl()
-                            .font_weight(gpui::FontWeight::BOLD)
-                            .child("Performance"),
+                            .h(px(40.))
+                            .font_family(cx.theme().mono_font_family.clone())
+                            .text_lg()
+                            .font_weight(gpui::FontWeight::SEMIBOLD)
+                            .child("PERFORMANCE"),
                     )
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(muted_fg)
-                            .child(subtitle),
-                    )
+                    .child(div().text_xs().text_color(muted_fg).child(subtitle))
                     .child(self.render_content(cx)),
             )
     }

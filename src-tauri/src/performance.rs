@@ -42,6 +42,7 @@ pub fn init_db() -> Result<Connection, String> {
             buildid INTEGER,
             bytes_downloaded INTEGER,
             bytes_to_download INTEGER,
+            dlss_json TEXT,
             is_installed INTEGER NOT NULL DEFAULT 1,
             cached_at INTEGER NOT NULL
         )",
@@ -64,6 +65,18 @@ pub fn init_db() -> Result<Connection, String> {
             [],
         )
         .map_err(|e| format!("Failed to add is_installed column: {}", e))?;
+    }
+
+    let dlss_column_exists: i32 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM pragma_table_info('games_cache') WHERE name='dlss_json'",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(|e| format!("Failed to inspect DLSS cache column: {e}"))?;
+    if dlss_column_exists == 0 {
+        conn.execute("ALTER TABLE games_cache ADD COLUMN dlss_json TEXT", [])
+            .map_err(|e| format!("Failed to add DLSS cache column: {e}"))?;
     }
 
     // Create game_configurations table for structured config persistence
@@ -97,11 +110,11 @@ pub fn get_cached_games_filtered(
 ) -> Result<Vec<Game>, String> {
     let sql = if installed_only {
         "SELECT id, name, path, size_on_disk, playtime_minutes, last_played,
-                launch_options, state_flags, buildid, bytes_downloaded, bytes_to_download
+                launch_options, state_flags, buildid, bytes_downloaded, bytes_to_download, dlss_json
          FROM games_cache WHERE is_installed = 1"
     } else {
         "SELECT id, name, path, size_on_disk, playtime_minutes, last_played,
-                launch_options, state_flags, buildid, bytes_downloaded, bytes_to_download
+                launch_options, state_flags, buildid, bytes_downloaded, bytes_to_download, dlss_json
          FROM games_cache"
     };
 
@@ -124,6 +137,18 @@ pub fn get_cached_games_filtered(
                 buildid: row.get(8)?,
                 bytes_downloaded: row.get(9)?,
                 bytes_to_download: row.get(10)?,
+                dlss: row
+                    .get::<_, Option<String>>(11)?
+                    .map(|json| {
+                        serde_json::from_str(&json).map_err(|error| {
+                            rusqlite::Error::FromSqlConversionFailure(
+                                11,
+                                rusqlite::types::Type::Text,
+                                Box::new(error),
+                            )
+                        })
+                    })
+                    .transpose()?,
             })
         })
         .map_err(|e| format!("Query failed: {}", e))?;
@@ -154,8 +179,8 @@ pub fn save_games_cache(conn: &Connection, games: &[Game]) -> Result<(), String>
         conn.execute(
             "INSERT INTO games_cache 
              (id, name, path, size_on_disk, playtime_minutes, last_played, 
-              launch_options, state_flags, buildid, bytes_downloaded, bytes_to_download, is_installed, cached_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+              launch_options, state_flags, buildid, bytes_downloaded, bytes_to_download, dlss_json, is_installed, cached_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
              ON CONFLICT(id) DO UPDATE SET
              name = excluded.name,
              path = excluded.path,
@@ -166,6 +191,7 @@ pub fn save_games_cache(conn: &Connection, games: &[Game]) -> Result<(), String>
              buildid = excluded.buildid,
              bytes_downloaded = excluded.bytes_downloaded,
              bytes_to_download = excluded.bytes_to_download,
+             dlss_json = excluded.dlss_json,
              is_installed = 1,
              cached_at = excluded.cached_at",
             rusqlite::params![
@@ -180,6 +206,11 @@ pub fn save_games_cache(conn: &Connection, games: &[Game]) -> Result<(), String>
                 game.buildid,
                 game.bytes_downloaded,
                 game.bytes_to_download,
+                game.dlss
+                    .as_ref()
+                    .map(serde_json::to_string)
+                    .transpose()
+                    .map_err(|e| format!("Failed to serialize DLSS cache: {e}"))?,
                 cached_at
             ],
         )

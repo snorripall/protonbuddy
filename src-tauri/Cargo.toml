@@ -1,8 +1,7 @@
 [package]
 name = "protonbuddy"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 description = "A GPUI desktop app for Linux gaming optimization"
-authors = ["you"]
 edition = "2024"
 default-run = "protonbuddy"
 
@@ -24,9 +23,10 @@ name = "protonbuddy_lib"
 crate-type = ["rlib"]
 
 [features]
-default = ["gpui-app", "telemetry"]
+default = ["gpui-app", "telemetry", "upscaler-downloads"]
 gpui-app = ["dep:gpui", "dep:gpui-component", "dep:attohttpc"]
 telemetry = ["dep:attohttpc"]
+upscaler-downloads = ["dep:attohttpc"]
 
 [dependencies]
 gpui = { version = "0.2.2", optional = true }
@@ -48,3 +48,16 @@ serde_yaml = "0.9"
 new-vdf-parser = "0.2"
 attohttpc = { version = "0.31.0", optional = true }
 sha2 = "0.10"
+# Read Windows DLL version resources on Linux without loading or executing the DLL.
+pelite = { version = "0.10", default-features = false, features = ["std"] }
+# Anchored Linux publication and bounded upstream ZIP/7z payload readers.
+rustix = { version = "=1.1.4", features = ["fs"] }
+# Capture completion needs Linux read leases absent from rustix 1.1.4's fs API.
+# Already present in Cargo.lock; no new package/version or process-wide handler.
+libc = "=0.2.189"
+zip = { version = "=9.0.1", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+sevenz-rust2 = { version = "=0.24.0", default-features = false }
+
+# Keep full DLL integrity checks fast in the default native development build.
+[profile.dev.package.sha2]
+opt-level = 3
