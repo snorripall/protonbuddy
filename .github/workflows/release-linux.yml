@@ -1,0 +1,141 @@
+name: Linux release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  packages:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Require a matching clean release source
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(awk -F '"' '/^version = / { print $2; exit }' src-tauri/Cargo.toml)
+          test -n "$version"
+          test "$GITHUB_REF_NAME" = "v$version"
+          test -f "docs/releases/$version.md"
+          test -z "$(git status --porcelain)"
+          printf 'VERSION=%s\n' "$version" >> "$GITHUB_ENV"
+      - name: Build AppImage and native packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/package-appimage.sh
+          bash scripts/package-deb.sh
+          bash scripts/package-rpm.sh
+          bash scripts/package-snap.sh
+          bash packaging/aur/package-aur.sh "$VERSION"
+      - name: Inspect every distributable format
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq rpm squashfs-tools
+          (cd dist/alpha && sha256sum -c "ProtonBuddy-$VERSION-x86_64.AppImage.sha256")
+          dpkg-deb --info dist/alpha/*.deb
+          dpkg-deb --contents dist/alpha/*.deb | grep -F '/usr/bin/protonbuddy'
+          rpm -qpi dist/alpha/*.rpm
+          rpm -qpl dist/alpha/*.rpm | grep -F '/usr/bin/protonbuddy'
+          unsquashfs -l dist/alpha/*.snap | grep -F 'meta/snap.yaml'
+          test -s dist/alpha/PKGBUILD
+          test -s dist/alpha/protonbuddy-bin.SRCINFO
+      - name: Smoke the actual desktop on X11
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y -qq xvfb xdotool imagemagick mesa-vulkan-drivers libvulkan1
+          Xvfb :88 -screen 0 1000x700x24 -ac &
+          display_pid=$!
+          trap 'kill "$display_pid" 2>/dev/null || true' EXIT
+          export DISPLAY=:88
+          VK_DRIVER_FILES=$(find /usr/share/vulkan/icd.d -maxdepth 1 -name '*lvp*' -print -quit)
+          test -n "$VK_DRIVER_FILES"
+          export VK_DRIVER_FILES
+          timeout 90 "dist/alpha/ProtonBuddy-$VERSION-x86_64.AppImage" --appimage-extract-and-run &
+          app_pid=$!
+          trap 'kill "$app_pid" "$display_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..80}; do
+            window=$(xdotool search --name '^Proton Buddy$' 2>/dev/null | head -n 1 || true)
+            if [[ -n "$window" ]]; then
+              import -window "$window" release-smoke.png
+              mean=$(identify -format '%[fx:mean]' release-smoke.png)
+              if awk -v value="$mean" 'BEGIN { exit !(value > 0.01) }'; then
+                printf 'Rendered Proton Buddy window (mean pixel value %s)\n' "$mean"
+                exit 0
+              fi
+            fi
+            kill -0 "$app_pid"
+            sleep 1
+          done
+          printf 'Proton Buddy did not render a nonblank frame\n' >&2
+          exit 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: linux-ui-smoke
+          path: release-smoke.png
+          if-no-files-found: ignore
+      - name: Generate checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist/alpha
+          sha256sum *.AppImage *.deb *.rpm *.snap PKGBUILD protonbuddy-bin.SRCINFO > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-release
+          path: |
+            dist/alpha/*.AppImage
+            dist/alpha/*.AppImage.sha256
+            dist/alpha/*.deb
+            dist/alpha/*.rpm
+            dist/alpha/*.snap
+            dist/alpha/PKGBUILD
+            dist/alpha/protonbuddy-bin.SRCINFO
+            dist/alpha/SHA256SUMS
+          if-no-files-found: error
+
+  draft:
+    needs: packages
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: linux-release
+          path: dist/alpha
+      - name: Create an unpublished release draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          (cd dist/alpha && sha256sum -c SHA256SUMS)
+          gh release create "$GITHUB_REF_NAME" \
+            dist/alpha/*.AppImage dist/alpha/*.AppImage.sha256 \
+            dist/alpha/*.deb dist/alpha/*.rpm dist/alpha/*.snap \
+            dist/alpha/PKGBUILD dist/alpha/protonbuddy-bin.SRCINFO \
+            dist/alpha/SHA256SUMS \
+            --draft --prerelease --verify-tag \
+            --title "Proton Buddy $version" \
+            --notes-file "docs/releases/$version.md"
