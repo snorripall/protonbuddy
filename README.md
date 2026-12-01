@@ -1,41 +1,53 @@
-# ProtonBuddy
+# Proton Buddy
 
-**Tune your Steam games on Linux without hand-editing launch options.**
+**Max FPS. Zero tinkering.**
 
-A native desktop app written in Rust with [GPUI](https://www.gpui.rs/). No webview.
-Currently an early alpha (`0.1.0-alpha.1`).
+A native Linux app, written in Rust. It configures Steam games for the PC you
+have. No forum digging, no guessing launch flags.
 
-![ProtonBuddy games library showing installed Steam games with cover art, setup status, DLSS badges and launch buttons](docs/images/games-library.png)
+Built with [GPUI](https://www.gpui.rs/), with no webview. Currently an early alpha
+(`0.1.0-alpha.1`).
 
-## Why ProtonBuddy?
+![Proton Buddy games library showing installed Steam games with cover art, setup status, DLSS badges and launch buttons](docs/images/games-library.png)
 
-Getting the best out of a game on Linux often means collecting environment
-variables and wrappers from forum posts, pasting them into Steam one game at a
-time, and checking by hand which DLSS version a game ships with.
+## Why Proton Buddy?
 
-ProtonBuddy puts that in one place. It finds your installed games, shows how each
-one is set up, and lets you inspect every change to launch options before you
-save it.
+**Same game. Different PC. Different result.**
+
+Linux does not have one Proton setup that fits everyone. Your distro, kernel, GPU
+driver, and Proton version all change how a game runs. A flag that fixes a stutter
+on someone else's machine can do nothing on yours, or make it worse. Copying a
+forum post is how an evening disappears.
+
+Proton Buddy finds your installed games, shows how each one is set up, and keeps
+every launch option visible when you want to change it.
 
 ## Core features
+
+The library, and the screen behind each game.
 
 - **Automatic game library:** discovers your Steam libraries and installed games,
   filters out Proton, runtimes and tools, and shows cover art, playtime, setup
   status and DLSS generation. Launch any game through Steam from its card.
-- **Per-game launch options:** toggle GameMode, `DXVK_ASYNC`, ESYNC, the Proton
-  graphics backend and NVIDIA API support, or set the VRAM amount reported to the
-  game.
-- **Custom overrides:** add your own environment variables, wrappers and game
-  arguments, preview the generated command, copy it, or dry-test it.
-- **Careful saving:** ProtonBuddy writes to Steam's `localconfig.vdf`, keeps a
+- **Edit the settings yourself:** toggle GameMode, `DXVK_ASYNC`, ESYNC, the
+  Proton graphics backend and NVIDIA API support. Set the VRAM amount reported to
+  the game, with the number in view.
+- **The line Steam will run:** the editor writes one launch command. Environment
+  variables, wrappers, and arguments stay readable, with `%command%` where the
+  game goes: variables and wrappers before it, arguments after. Copy it or
+  dry-test it.
+- **Add your own overrides:** an environment variable, a wrapper such as MangoHud,
+  or a launch argument such as `-novid`. What the app manages and what you added
+  are listed apart.
+- **Careful saving:** Proton Buddy writes to Steam's `localconfig.vdf`, keeps a
   backup, and asks what to do when its saved options differ from Steam's.
 - **Optimization suggestions:** optional, hardware-aware recommendations. Nothing
   is applied automatically.
-- **DLSS management:** see which DLSS libraries a game has installed, switch to a
-  verified release of Super Resolution, Frame Generation or Ray Reconstruction,
+- **DLSS management:** upscaling is a model you pick, not a hidden preset. See
+  which DLSS libraries a game has installed, switch to a verified release of Super Resolution, Frame Generation or Ray Reconstruction,
   and restore the original files.
 - **Performance history:** per-game charts and change detection for FPS sessions
-  stored in ProtonBuddy's local database. The app does not record new sessions
+  stored in Proton Buddy's local database. The app does not record new sessions
   from the UI yet.
 - **Comfort and privacy:** light and dark themes, and telemetry that is opt-in
   and can be turned off in Settings.
@@ -171,7 +183,7 @@ limits.
 Game cards show a short generation label such as **DLSS 4** or **DLSS 4.5**, plus
 the saved quality mode when it can be read. DLL versions and locations are under
 **Installed details** in the editor. CLI scans in JSON and YAML include the full
-`dlss` metadata. Each installed copy is listed; ProtonBuddy does not guess which
+`dlss` metadata. Each installed copy is listed; Proton Buddy does not guess which
 one a game loads.
 
 The library is sorted A-Z (case-insensitive) and rescans at startup and when you
@@ -233,7 +245,7 @@ RTX 50 that this picker cannot add to arbitrary games.
 <summary><strong>How the library filters out non-game items</strong></summary>
 
 Steam installs more than games: Proton versions, Steam Linux Runtimes, tools such
-as SteamVR, redistributables, SDKs and dedicated servers. ProtonBuddy uses the
+as SteamVR, redistributables, SDKs and dedicated servers. Proton Buddy uses the
 same app type Steam uses for its own library filters:
 
 1. Read `appmanifest_<appid>.acf` files to list installed items (name, path,
