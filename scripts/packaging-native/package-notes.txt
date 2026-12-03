@@ -1,4 +1,4 @@
-ProtonBuddy 0.1.0-alpha.1 native packages
+ProtonBuddy native packages
 
 These local packages contain the executable and private libraries extracted from
 the adjacent SHA256-verified AppImage, not the AppImage runtime or AppRun.

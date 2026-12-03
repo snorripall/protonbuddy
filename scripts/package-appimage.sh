@@ -2,9 +2,11 @@
 set -euo pipefail
 
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-name=ProtonBuddy-0.1.0-alpha.1-x86_64.AppImage
+source "$root/scripts/packaging-version.sh"
+version=$(packaging_version "$root")
+name="ProtonBuddy-$version-x86_64.AppImage"
 output="$root/dist/alpha"
-builder=protonbuddy-appimage-builder:0.1.0-alpha.1
+builder="protonbuddy-appimage-builder:$version"
 if [[ -n ${APPIMAGE_BUILD_DIR:-} ]]; then
     mkdir -p -- "$APPIMAGE_BUILD_DIR"
     workspace=$(cd -- "$APPIMAGE_BUILD_DIR" && pwd)

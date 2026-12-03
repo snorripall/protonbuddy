@@ -2,6 +2,8 @@ name: Linux release
 
 on:
   push:
+    branches:
+      - main
     tags:
       - "v*"
 
@@ -9,26 +11,33 @@ permissions:
   contents: read
 
 concurrency:
-  group: linux-release-${{ github.ref }}
-  cancel-in-progress: false
+  group: linux-release
+  queue: max
 
 jobs:
   packages:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
+    outputs:
+      version: ${{ steps.source.outputs.version }}
+      revision: ${{ steps.source.outputs.revision }}
+      source_revision: ${{ steps.source.outputs.source_revision }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
-      - name: Require a matching clean release source
+      - name: Prepare release source
+        id: source
         shell: bash
         run: |
           set -euo pipefail
-          version=$(awk -F '"' '/^version = / { print $2; exit }' src-tauri/Cargo.toml)
-          test -n "$version"
-          test "$GITHUB_REF_NAME" = "v$version"
-          test -f "docs/releases/$version.md"
-          test -z "$(git status --porcelain)"
+          version=$(python3 scripts/prepare-linux-release.py)
+          source_revision=$(git rev-parse HEAD)
+          python3 scripts/prepare-linux-release.py "$version"
+          revision=$(git rev-parse HEAD)
+          printf 'version=%s\nrevision=%s\nsource_revision=%s\n' \
+            "$version" "$revision" "$source_revision" >> "$GITHUB_OUTPUT"
           printf 'VERSION=%s\n' "$version" >> "$GITHUB_ENV"
       - name: Build AppImage and native packages
         shell: bash
@@ -89,6 +98,7 @@ jobs:
           name: linux-ui-smoke
           path: release-smoke.png
           if-no-files-found: ignore
+          overwrite: true
       - name: Generate checksums
         shell: bash
         run: |
@@ -99,6 +109,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: linux-release
+          overwrite: true
           path: |
             dist/alpha/*.AppImage
             dist/alpha/*.AppImage.sha256
@@ -110,7 +121,7 @@ jobs:
             dist/alpha/SHA256SUMS
           if-no-files-found: error
 
-  draft:
+  publish:
     needs: packages
     runs-on: ubuntu-24.04
     permissions:
@@ -118,24 +129,26 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
+      - name: Recreate the verified source snapshot
+        env:
+          VERSION: ${{ needs.packages.outputs.version }}
+          REVISION: ${{ needs.packages.outputs.revision }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/prepare-linux-release.py "$VERSION"
+          test "$(git rev-parse HEAD)" = "$REVISION"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: linux-release
           path: dist/alpha
-      - name: Create an unpublished release draft
+      - name: Publish the verified Linux release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.packages.outputs.version }}
+          SOURCE_REVISION: ${{ needs.packages.outputs.source_revision }}
         shell: bash
-        run: |
-          set -euo pipefail
-          version="${GITHUB_REF_NAME#v}"
-          (cd dist/alpha && sha256sum -c SHA256SUMS)
-          gh release create "$GITHUB_REF_NAME" \
-            dist/alpha/*.AppImage dist/alpha/*.AppImage.sha256 \
-            dist/alpha/*.deb dist/alpha/*.rpm dist/alpha/*.snap \
-            dist/alpha/PKGBUILD dist/alpha/protonbuddy-bin.SRCINFO \
-            dist/alpha/SHA256SUMS \
-            --draft --prerelease --verify-tag \
-            --title "Proton Buddy $version" \
-            --notes-file "docs/releases/$version.md"
+        run: bash scripts/publish-linux-release.sh

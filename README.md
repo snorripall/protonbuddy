@@ -58,7 +58,9 @@ The library, and the screen behind each game.
 
 ## Quick start
 
-There is no published release yet, so build from source on Linux.
+On x86_64 Linux, download the [latest AppImage](https://github.com/snorripall/protonbuddy/releases/latest/download/ProtonBuddy-x86_64.AppImage)
+or choose another package from the [latest release](https://github.com/snorripall/protonbuddy/releases/latest).
+To build from source:
 
 ### 1. Install prerequisites
 
@@ -165,11 +167,18 @@ An installed Snap launch is unverified and Snap Store approval has not been
 granted. The AUR recipe needs a public release URL and an owner-selected license
 before submission. No Flatpak is provided.
 
-On a clean tagged commit whose tag matches the version in `src-tauri/Cargo.toml`,
-`.github/workflows/release-linux.yml` builds and checks every format and creates
-an **unpublished draft** release. See the
-[alpha release notes](docs/releases/0.1.0-alpha.1.md) for the exact test scope and
-limits.
+On each push to `main`, release CI tests the Linux packages and publishes a
+GitHub Release. It starts at the Cargo version and advances the alpha counter
+(or patch number for a stable version) as tags are used. The annotated tag
+includes any Cargo version update; CI does not push a bump commit to `main`.
+Pushing a `v*` tag that matches the tagged Cargo version also releases that build.
+CI uses `docs/releases/<version>.md` when present and generates notes otherwise.
+
+The Latest release has stable download names: `ProtonBuddy-x86_64.AppImage`,
+`protonbuddy-amd64.deb`, `protonbuddy-x86_64.rpm`, and `protonbuddy-amd64.snap`,
+each with a matching `.sha256` file. Versioned downloads remain available.
+On GitHub, versioned `.deb` and `.rpm` filenames use `.` where local filenames
+use `~`; package versions themselves are unchanged.
 
 </details>
 

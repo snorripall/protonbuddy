@@ -2,11 +2,15 @@
 # Shared staging of the verified AppImage payload, never its outer runtime.
 set -euo pipefail
 
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+source "$root/scripts/packaging-version.sh"
+version=$(packaging_version "$root")
+native_version=${version//-/\~}
+
 native_stage() {
     format=$1
     package_name=$2
-    root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
-    appimage_name=ProtonBuddy-0.1.0-alpha.1-x86_64.AppImage
+    appimage_name="ProtonBuddy-$version-x86_64.AppImage"
     appimage=$(realpath -e -- "${APPIMAGE_PATH:-$root/dist/alpha/$appimage_name}")
     output=${NATIVE_OUTPUT_DIR:-$root/dist/alpha}
 
@@ -73,7 +77,7 @@ native_stage() {
 native_container() {
     docker run --rm --name "$container" --platform linux/amd64 \
         --env HOST_UID="$(id -u)" --env HOST_GID="$(id -g)" \
-        --env PACKAGE_NAME="$package_name" \
+        --env PACKAGE_NAME="$package_name" --env NATIVE_VERSION="$native_version" \
         --mount "type=bind,src=$workspace/stage,dst=/stage,readonly" \
         --mount "type=bind,src=$workspace/out,dst=/out" \
         --mount "type=bind,src=$root/scripts/packaging-native,dst=/packaging,readonly" \

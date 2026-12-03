@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+source /source/scripts/packaging-version.sh
+version=$(packaging_version /source)
 cd /source/src-tauri
 cargo build --locked --release --bin protonbuddy
 
@@ -14,7 +16,7 @@ rm -rf -- /build/ProtonBuddy.AppDir
     --icon-file /source/scripts/assets/protonbuddy.svg
 
 {
-    printf 'Version: 0.1.0-alpha.1\n'
+    printf 'Version: %s\n' "$version"
     printf 'Source revision: %s\n' "$SOURCE_REVISION"
     printf 'Source state: %s\n' "$SOURCE_STATE"
     printf 'Build baseline: Ubuntu 22.04 x86_64, GLIBC 2.35\n'
@@ -25,4 +27,4 @@ rm -rf -- /build/ProtonBuddy.AppDir
 
 ARCH=x86_64 /tools/appimagetool.AppImage --appimage-extract-and-run \
     --runtime-file /tools/runtime-x86_64 \
-    /build/ProtonBuddy.AppDir /build/ProtonBuddy-0.1.0-alpha.1-x86_64.AppImage
+    /build/ProtonBuddy.AppDir "/build/ProtonBuddy-$version-x86_64.AppImage"
