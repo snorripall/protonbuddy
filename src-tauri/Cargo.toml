@@ -1,6 +1,6 @@
 [package]
 name = "protonbuddy"
-version = "0.1.0"
+version = "0.1.2"
 description = "A GPUI desktop app for Linux gaming optimization"
 edition = "2024"
 default-run = "protonbuddy"
