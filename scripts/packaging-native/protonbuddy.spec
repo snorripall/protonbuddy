@@ -3,7 +3,7 @@
 %global __os_install_post %{nil}
 
 Name:           protonbuddy
-Version:        0.1.0~alpha.1
+Version:        %{package_version}
 Release:        1
 Summary:        Native desktop utility for Linux Steam gaming
 # The current source checkout declares no application license.
@@ -25,7 +25,7 @@ Requires:       ca-certificates
 Recommends:     dejavu-sans-fonts
 
 %description
-Manage Steam launch options and upscalers with ProtonBuddy 0.1.0-alpha.1.
+Manage Steam launch options and upscalers with ProtonBuddy.
 Repackages the verified Ubuntu 22.04 x86_64 AppImage application payload.
 Requires GLIBC 2.35 or newer and a working host Vulkan driver and display.
 

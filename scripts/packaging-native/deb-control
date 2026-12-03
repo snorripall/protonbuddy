@@ -1,5 +1,5 @@
 Package: protonbuddy
-Version: 0.1.0~alpha.1-1
+Version: @VERSION@-1
 Section: games
 Priority: optional
 Architecture: amd64
@@ -7,6 +7,6 @@ Maintainer: ProtonBuddy local packaging <noreply@localhost>
 Depends: libc6 (>= 2.35), libgcc-s1, libxcb1, libvulkan1, libwayland-client0, libfontconfig1, libfreetype6, xkb-data, ca-certificates
 Recommends: fonts-dejavu-core
 Description: Native desktop utility for Linux Steam gaming
- Manage Steam launch options and upscalers with ProtonBuddy 0.1.0-alpha.1.
+ Manage Steam launch options and upscalers with ProtonBuddy.
  Repackages the verified Ubuntu 22.04 x86_64 AppImage application payload.
  Requires GLIBC 2.35 or newer and a working host Vulkan driver and display.
