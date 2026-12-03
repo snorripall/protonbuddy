@@ -5,8 +5,8 @@
 A native Linux app, written in Rust. It configures Steam games for the PC you
 have. No forum digging, no guessing launch flags.
 
-Built with [GPUI](https://www.gpui.rs/), with no webview. Currently an early alpha
-(`0.1.0-alpha.1`).
+Built with [GPUI](https://www.gpui.rs/), with no webview. Current release:
+`0.1.0`.
 
 ![Proton Buddy games library showing installed Steam games with cover art, setup status, DLSS badges and launch buttons](docs/images/games-library.png)
 
@@ -143,12 +143,12 @@ formats package that same verified application payload:
 
 ```bash
 bash scripts/package-appimage.sh
-(cd dist/alpha && sha256sum -c ProtonBuddy-0.1.0-alpha.1-x86_64.AppImage.sha256)
+(cd dist/alpha && sha256sum -c ProtonBuddy-0.1.0-x86_64.AppImage.sha256)
 
 bash scripts/package-deb.sh
 bash scripts/package-rpm.sh
 bash scripts/package-snap.sh
-bash packaging/aur/package-aur.sh 0.1.0-alpha.1
+bash packaging/aur/package-aur.sh 0.1.0
 ```
 
 Output goes to `dist/alpha/`. The build pins the Ubuntu and Rust images and checks
@@ -162,7 +162,7 @@ black with software rendering). The `.deb` and `.rpm` still need a compatible
 host Vulkan driver, display session, XKB data and fonts.
 
 The Snap needs snapd and classic confinement to reach arbitrary Steam libraries:
-`sudo snap install --dangerous --classic dist/alpha/protonbuddy_0.1.0-alpha.1_amd64.snap`.
+`sudo snap install --dangerous --classic dist/alpha/protonbuddy_0.1.0_amd64.snap`.
 An installed Snap launch is unverified and Snap Store approval has not been
 granted. The AUR recipe needs a public release URL and an owner-selected license
 before submission. No Flatpak is provided.

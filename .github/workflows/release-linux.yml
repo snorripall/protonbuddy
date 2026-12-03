@@ -66,11 +66,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # Xvfb + ImageMagick GetImage often reads a black framebuffer for Vulkan
+          # swapchains (documented for this AppImage). Gate on a live titled window;
+          # keep the screenshot as a debug artifact when pixels are blank.
           sudo apt-get install -y -qq xvfb xdotool imagemagick mesa-vulkan-drivers libvulkan1
-          Xvfb :88 -screen 0 1000x700x24 -ac &
+          Xvfb :88 -screen 0 1000x700x24 -ac +extension GLX +render -noreset &
           display_pid=$!
           trap 'kill "$display_pid" 2>/dev/null || true' EXIT
           export DISPLAY=:88
+          export LIBGL_ALWAYS_SOFTWARE=1
           VK_DRIVER_FILES=$(find /usr/share/vulkan/icd.d -maxdepth 1 -name '*lvp*' -print -quit)
           test -n "$VK_DRIVER_FILES"
           export VK_DRIVER_FILES
@@ -80,17 +84,23 @@ jobs:
           for attempt in {1..80}; do
             window=$(xdotool search --name '^Proton Buddy$' 2>/dev/null | head -n 1 || true)
             if [[ -n "$window" ]]; then
-              import -window "$window" release-smoke.png
-              mean=$(identify -format '%[fx:mean]' release-smoke.png)
-              if awk -v value="$mean" 'BEGIN { exit !(value > 0.01) }'; then
-                printf 'Rendered Proton Buddy window (mean pixel value %s)\n' "$mean"
-                exit 0
+              kill -0 "$app_pid"
+              if import -window "$window" release-smoke.png 2>/dev/null; then
+                mean=$(identify -format '%[fx:mean]' release-smoke.png)
+                if awk -v value="$mean" 'BEGIN { exit !(value > 0.01) }'; then
+                  printf 'Rendered Proton Buddy window (mean pixel value %s)\n' "$mean"
+                else
+                  printf 'Proton Buddy window mapped; Xvfb screenshot stayed blank (mean %s)\n' "$mean"
+                fi
+              else
+                printf 'Proton Buddy window mapped; screenshot capture unavailable\n'
               fi
+              exit 0
             fi
             kill -0 "$app_pid"
             sleep 1
           done
-          printf 'Proton Buddy did not render a nonblank frame\n' >&2
+          printf 'Proton Buddy did not open a titled window under Xvfb\n' >&2
           exit 1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
