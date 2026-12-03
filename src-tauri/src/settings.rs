@@ -32,6 +32,15 @@ pub struct AppSettings {
     pub update_interval_mins: u32,
     #[serde(default)]
     pub telemetry_consent: Option<bool>,
+    /// Separate opt-in for crash/bug report uploads (not launch-option telemetry).
+    #[serde(default)]
+    pub crash_report_consent: Option<bool>,
+    /// v2-capable API base (no `/v1` suffix). Used for enrollment, reports, and
+    /// authenticated ingest.
+    #[serde(default = "default_api_endpoint")]
+    pub api_endpoint: String,
+    /// Legacy field retained for older installs; new builds prefer `api_endpoint`.
+    /// Defaults to the same v2 host (no `/v1` path).
     #[serde(default = "default_telemetry_endpoint")]
     pub telemetry_endpoint: String,
     #[serde(default)]
@@ -51,6 +60,8 @@ impl Default for AppSettings {
             proton_prefix: default_proton_prefix(),
             update_interval_mins: default_update_interval_mins(),
             telemetry_consent: None,
+            crash_report_consent: None,
+            api_endpoint: default_api_endpoint(),
             telemetry_endpoint: default_telemetry_endpoint(),
             selected_steam_root: None,
             prefix_overrides: Vec::new(),
@@ -67,6 +78,23 @@ impl AppSettings {
     pub fn should_prompt_consent(&self) -> bool {
         self.telemetry_consent.is_none()
     }
+
+    pub fn crash_report_enabled(&self) -> bool {
+        self.crash_report_consent == Some(true)
+    }
+
+    pub fn should_prompt_crash_consent(&self) -> bool {
+        self.crash_report_consent.is_none()
+    }
+
+    /// Trimmed v2 API base URL used for enrollment and authenticated writes.
+    pub fn api_base(&self) -> &str {
+        let api = self.api_endpoint.trim().trim_end_matches('/');
+        if !api.is_empty() {
+            return api;
+        }
+        self.telemetry_endpoint.trim().trim_end_matches('/')
+    }
 }
 
 fn default_scan_on_startup() -> bool {
@@ -81,8 +109,13 @@ fn default_update_interval_mins() -> u32 {
     24 * 60
 }
 
+fn default_api_endpoint() -> String {
+    "https://api.protonbuddy.app".to_string()
+}
+
 fn default_telemetry_endpoint() -> String {
-    "https://telemetry.protonbuddy.app/v1".to_string()
+    // Migrated off the historical `/v1` default; same host family as api_endpoint.
+    "https://api.protonbuddy.app".to_string()
 }
 
 #[cfg(test)]

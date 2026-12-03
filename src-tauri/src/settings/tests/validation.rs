@@ -44,6 +44,13 @@ fn malformed_advanced_endpoints_are_rejected_when_saved() {
         let result = save_to(&temp.path().join("settings.json"), &settings);
         // Then no malformed endpoint becomes effective.
         assert_eq!(result, Err(SettingsError::InvalidEndpoint), "{endpoint:?}");
+
+        let settings = AppSettings {
+            api_endpoint: endpoint.to_owned(),
+            ..AppSettings::default()
+        };
+        let result = save_to(&temp.path().join("settings-api.json"), &settings);
+        assert_eq!(result, Err(SettingsError::InvalidEndpoint), "api {endpoint:?}");
     }
 }
 

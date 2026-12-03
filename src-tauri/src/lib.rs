@@ -2,12 +2,17 @@
 extern crate lazy_static;
 
 pub mod benchmark;
+#[cfg(feature = "telemetry")]
+pub mod bugreport;
 pub mod commands;
 pub mod config;
 pub mod dlss;
 pub mod fingerprint;
 pub mod fsr;
 pub mod hardware;
+#[cfg(feature = "telemetry")]
+pub mod identity;
+pub mod logging;
 pub mod models;
 pub mod optimization;
 pub mod params;

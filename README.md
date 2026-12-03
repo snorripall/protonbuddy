@@ -75,7 +75,9 @@ drivers and Proton version you already have; it does not replace them.
 - **Manages DLSS libraries** — inspect which DLSS files a game has, switch to a
   verified release, or restore the originals.
 - **Keeps history locally** — per-game performance charts from sessions stored
-  on your machine. Telemetry is opt-in and can be turned off in Settings.
+  on your machine. Telemetry and crash/bug reporting are separate opt-ins and
+  can be turned off in Settings. App logs and panic dumps stay on disk until
+  you choose to send a report.
 
 > Close a game before changing its launch options or DLSS files. Saved settings
 > alone do not prove that a feature is active or that FPS improved.

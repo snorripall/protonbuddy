@@ -33,6 +33,7 @@ pub struct AppView {
     settings: AppSettings,
     settings_loaded: bool,
     persistence: crate::ui::settings::SettingsPersistence,
+    report_status: Option<String>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -73,6 +74,7 @@ impl AppView {
             settings,
             settings_loaded: false,
             persistence: crate::ui::settings::SettingsPersistence::default(),
+            report_status: None,
             _subscriptions,
         };
         view.load_settings(window, cx);

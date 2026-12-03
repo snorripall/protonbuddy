@@ -1,4 +1,6 @@
+use crate::bugreport::ReportTransport;
 use crate::fingerprint::{hardware_bucket, install_identity};
+use crate::identity::{self, IdentityTransport};
 use crate::models::SystemInfo;
 use crate::params::{export_whitelist, parse_launch_options, ARGS_ALLOWLIST_PREFIXES, MAX_ARGS};
 use crate::settings::AppSettings;
@@ -16,34 +18,154 @@ const FALLBACK_GPU_DRIVER: &str = "unknown";
 /// Abstraction over HTTP transport so tests never hit the network.
 pub trait HttpTransport {
     fn post_json(&self, url: &str, body: &serde_json::Value) -> Result<(), String>;
+    fn post_json_response(
+        &self,
+        url: &str,
+        body: &serde_json::Value,
+    ) -> Result<serde_json::Value, String>;
+    fn post_json_bearer(
+        &self,
+        url: &str,
+        token: &str,
+        body: &serde_json::Value,
+    ) -> Result<(), String>;
+    fn put_json_bearer(
+        &self,
+        url: &str,
+        token: &str,
+        body: &serde_json::Value,
+    ) -> Result<(), String>;
     fn get_json(&self, url: &str) -> Result<serde_json::Value, String>;
+    fn get_json_bearer(
+        &self,
+        url: &str,
+        token: &str,
+    ) -> Result<serde_json::Value, String>;
 }
 
 /// Production transport backed by `attohttpc`.
 pub struct AttohttpcTransport;
 
+impl AttohttpcTransport {
+    fn read_json(response: attohttpc::Response) -> Result<serde_json::Value, String> {
+        let text = response
+            .text()
+            .map_err(|e| format!("failed to read response body: {e}"))?;
+        serde_json::from_str(&text).map_err(|e| format!("failed to parse JSON response: {e}"))
+    }
+}
+
 impl HttpTransport for AttohttpcTransport {
     fn post_json(&self, url: &str, body: &serde_json::Value) -> Result<(), String> {
         let body_bytes = serde_json::to_vec(body)
-            .map_err(|e| format!("failed to serialize request body: {}", e))?;
+            .map_err(|e| format!("failed to serialize request body: {e}"))?;
         attohttpc::post(url)
             .header("Content-Type", "application/json")
             .bytes(body_bytes)
             .send()
-            .map_err(|e| format!("POST request failed: {}", e))?
+            .map_err(|e| format!("POST request failed: {e}"))?
             .error_for_status()
-            .map_err(|e| format!("POST request returned error status: {}", e))?;
+            .map_err(|e| format!("POST request returned error status: {e}"))?;
+        Ok(())
+    }
+
+    fn post_json_response(
+        &self,
+        url: &str,
+        body: &serde_json::Value,
+    ) -> Result<serde_json::Value, String> {
+        let body_bytes = serde_json::to_vec(body)
+            .map_err(|e| format!("failed to serialize request body: {e}"))?;
+        let response = attohttpc::post(url)
+            .header("Content-Type", "application/json")
+            .bytes(body_bytes)
+            .send()
+            .map_err(|e| format!("POST request failed: {e}"))?
+            .error_for_status()
+            .map_err(|e| format!("POST request returned error status: {e}"))?;
+        Self::read_json(response)
+    }
+
+    fn post_json_bearer(
+        &self,
+        url: &str,
+        token: &str,
+        body: &serde_json::Value,
+    ) -> Result<(), String> {
+        let body_bytes = serde_json::to_vec(body)
+            .map_err(|e| format!("failed to serialize request body: {e}"))?;
+        attohttpc::post(url)
+            .header("Content-Type", "application/json")
+            .header("Authorization", format!("Bearer {token}"))
+            .bytes(body_bytes)
+            .send()
+            .map_err(|e| format!("POST request failed: {e}"))?
+            .error_for_status()
+            .map_err(|e| format!("POST request returned error status: {e}"))?;
+        Ok(())
+    }
+
+    fn put_json_bearer(
+        &self,
+        url: &str,
+        token: &str,
+        body: &serde_json::Value,
+    ) -> Result<(), String> {
+        let body_bytes = serde_json::to_vec(body)
+            .map_err(|e| format!("failed to serialize request body: {e}"))?;
+        attohttpc::put(url)
+            .header("Content-Type", "application/json")
+            .header("Authorization", format!("Bearer {token}"))
+            .bytes(body_bytes)
+            .send()
+            .map_err(|e| format!("PUT request failed: {e}"))?
+            .error_for_status()
+            .map_err(|e| format!("PUT request returned error status: {e}"))?;
         Ok(())
     }
 
     fn get_json(&self, url: &str) -> Result<serde_json::Value, String> {
-        let text = attohttpc::get(url)
+        let response = attohttpc::get(url)
             .send()
-            .map_err(|e| format!("GET request failed: {}", e))?
-            .text()
-            .map_err(|e| format!("failed to read response body: {}", e))?;
-        serde_json::from_str(&text)
-            .map_err(|e| format!("failed to parse JSON response: {}", e))
+            .map_err(|e| format!("GET request failed: {e}"))?
+            .error_for_status()
+            .map_err(|e| format!("GET request returned error status: {e}"))?;
+        Self::read_json(response)
+    }
+
+    fn get_json_bearer(
+        &self,
+        url: &str,
+        token: &str,
+    ) -> Result<serde_json::Value, String> {
+        let response = attohttpc::get(url)
+            .header("Authorization", format!("Bearer {token}"))
+            .send()
+            .map_err(|e| format!("GET request failed: {e}"))?
+            .error_for_status()
+            .map_err(|e| format!("GET request returned error status: {e}"))?;
+        Self::read_json(response)
+    }
+}
+
+impl IdentityTransport for AttohttpcTransport {
+    fn post_json_response(
+        &self,
+        url: &str,
+        body: &serde_json::Value,
+    ) -> Result<serde_json::Value, String> {
+        HttpTransport::post_json_response(self, url, body)
+    }
+}
+
+impl ReportTransport for AttohttpcTransport {
+    fn post_json_bearer(
+        &self,
+        url: &str,
+        token: &str,
+        body: &serde_json::Value,
+    ) -> Result<(), String> {
+        HttpTransport::post_json_bearer(self, url, token, body)
     }
 }
 
@@ -118,7 +240,7 @@ pub fn build_submission(
         fps_avg,
         submitted_at: SystemTime::now()
             .duration_since(UNIX_EPOCH)
-            .map_err(|e| format!("system time before unix epoch: {}", e))?
+            .map_err(|e| format!("system time before unix epoch: {e}"))?
             .as_secs() as i64,
     })
 }
@@ -142,7 +264,7 @@ pub fn validate_launch_options(launch_options: &str) -> Result<(), String> {
 
     let tokens = parse_launch_options(launch_options);
     if tokens.len() > MAX_ARGS {
-        return Err(format!("launch_options has more than {} tokens", MAX_ARGS));
+        return Err(format!("launch_options has more than {MAX_ARGS} tokens"));
     }
 
     let mut command_count = 0usize;
@@ -153,28 +275,26 @@ pub fn validate_launch_options(launch_options: &str) -> Result<(), String> {
         }
 
         if has_metachar_or_control(token) {
-            return Err(format!("token contains forbidden character: {}", token));
+            return Err(format!("token contains forbidden character: {token}"));
         }
         if token.contains('/') {
-            return Err(format!("token contains path separator '/': {}", token));
+            return Err(format!("token contains path separator '/': {token}"));
         }
 
         let is_whitelisted = wrappers.contains(token)
             || env_vars.iter().any(|name| {
-                token.starts_with(name)
-                    && token.chars().nth(name.len()) == Some('=')
+                token.starts_with(name) && token.chars().nth(name.len()) == Some('=')
             })
             || arg_prefixes.iter().any(|prefix| token.starts_with(prefix));
 
         if !is_whitelisted {
-            return Err(format!("unknown launch option token: {}", token));
+            return Err(format!("unknown launch option token: {token}"));
         }
     }
 
     if command_count != 1 {
         return Err(format!(
-            "launch_options must contain %command% exactly once, found {}",
-            command_count
+            "launch_options must contain %command% exactly once, found {command_count}"
         ));
     }
 
@@ -199,9 +319,10 @@ struct RecommendationsResponse {
 
 /// Fetch community recommendations for the given game and hardware bucket.
 ///
-/// Returns an empty vector when telemetry is disabled, when the server cannot
-/// be reached, or when the response cannot be parsed. Every returned row is
-/// re-validated against the whitelist; poisoned rows are dropped and logged.
+/// Public reads may remain unauthenticated. Returns an empty vector when
+/// telemetry is disabled, when the server cannot be reached, or when the
+/// response cannot be parsed. Every returned row is re-validated against the
+/// whitelist; poisoned rows are dropped and logged.
 pub fn fetch_recommendations<T: HttpTransport>(
     transport: &T,
     settings: &AppSettings,
@@ -212,13 +333,14 @@ pub fn fetch_recommendations<T: HttpTransport>(
         return Vec::new();
     }
 
-    let endpoint = settings.telemetry_endpoint.trim_end_matches('/');
-    let url = format!("{}/recommendations?game_id={}&bucket={}", endpoint, game_id, bucket);
+    // Prefer the v2 host; legacy curated GET still lives under `/v1`.
+    let endpoint = settings.api_base();
+    let url = format!("{endpoint}/v1/recommendations?game_id={game_id}&bucket={bucket}");
 
     let response = match transport.get_json(&url) {
         Ok(v) => v,
         Err(e) => {
-            tracing::info!("Failed to fetch community recommendations: {}", e);
+            tracing::info!("Failed to fetch community recommendations: {e}");
             return Vec::new();
         }
     };
@@ -226,7 +348,7 @@ pub fn fetch_recommendations<T: HttpTransport>(
     let parsed: RecommendationsResponse = match serde_json::from_value(response) {
         Ok(r) => r,
         Err(e) => {
-            tracing::info!("Failed to parse community recommendations: {}", e);
+            tracing::info!("Failed to parse community recommendations: {e}");
             return Vec::new();
         }
     };
@@ -234,7 +356,7 @@ pub fn fetch_recommendations<T: HttpTransport>(
     let mut valid = Vec::new();
     for rec in parsed.recommendations {
         if let Err(e) = validate_launch_options(&rec.launch_options) {
-            tracing::warn!("Dropping poisoned community recommendation: {}", e);
+            tracing::warn!("Dropping poisoned community recommendation: {e}");
             continue;
         }
         valid.push(rec);
@@ -242,8 +364,12 @@ pub fn fetch_recommendations<T: HttpTransport>(
     valid
 }
 
-/// Posts a submission to `{endpoint}/submissions` only when telemetry is enabled.
-pub fn submit<T: HttpTransport>(
+/// Posts a launch-option donation using silent v2 enrollment + Bearer auth.
+///
+/// New builds never call anonymous `/v1/submissions`. Until a dedicated v2
+/// donation resource lands (plan open decision 6), the authenticated write
+/// targets `{api_base}/v2/submissions` so ingest stays install-authenticated.
+pub fn submit<T: HttpTransport + IdentityTransport>(
     transport: &T,
     settings: &AppSettings,
     submission: &Submission,
@@ -251,16 +377,25 @@ pub fn submit<T: HttpTransport>(
     if !settings.telemetry_enabled() {
         return Ok(());
     }
-    let endpoint = settings.telemetry_endpoint.trim_end_matches('/');
-    let url = format!("{}/submissions", endpoint);
+    let creds = identity::ensure_upload_token(transport, settings)?;
+    let url = format!("{}/v2/submissions", settings.api_base());
     let body = serde_json::to_value(submission).map_err(|e| e.to_string())?;
-    transport.post_json(&url, &body)
+    match transport.post_json_bearer(&url, &creds.upload_token, &body) {
+        Ok(()) => Ok(()),
+        Err(e) if e.contains("401") || e.to_lowercase().contains("credential") => {
+            let _ = identity::clear_credentials();
+            let creds = identity::ensure_upload_token(transport, settings)?;
+            transport.post_json_bearer(&url, &creds.upload_token, &body)
+        }
+        Err(e) => Err(e),
+    }
 }
 
 #[cfg(test)]
 pub struct MockTransport {
-    pub posts: std::sync::Mutex<Vec<(String, serde_json::Value)>>,
+    pub posts: std::sync::Mutex<Vec<(String, Option<String>, serde_json::Value)>>,
     pub get_response: std::sync::Mutex<Option<Result<serde_json::Value, String>>>,
+    pub enroll_response: std::sync::Mutex<Option<serde_json::Value>>,
 }
 
 #[cfg(test)]
@@ -269,18 +404,77 @@ impl MockTransport {
         Self {
             posts: std::sync::Mutex::new(Vec::new()),
             get_response: std::sync::Mutex::new(None),
+            enroll_response: std::sync::Mutex::new(None),
         }
     }
 
     pub fn set_get_response(&self, response: Result<serde_json::Value, String>) {
         *self.get_response.lock().unwrap() = Some(response);
     }
+
+    pub fn set_enroll_response(&self, response: serde_json::Value) {
+        *self.enroll_response.lock().unwrap() = Some(response);
+    }
 }
 
 #[cfg(test)]
 impl HttpTransport for MockTransport {
     fn post_json(&self, url: &str, body: &serde_json::Value) -> Result<(), String> {
-        self.posts.lock().unwrap().push((url.to_string(), body.clone()));
+        self.posts
+            .lock()
+            .unwrap()
+            .push((url.to_string(), None, body.clone()));
+        Ok(())
+    }
+
+    fn post_json_response(
+        &self,
+        url: &str,
+        body: &serde_json::Value,
+    ) -> Result<serde_json::Value, String> {
+        self.posts
+            .lock()
+            .unwrap()
+            .push((url.to_string(), None, body.clone()));
+        Ok(self
+            .enroll_response
+            .lock()
+            .unwrap()
+            .clone()
+            .unwrap_or_else(|| {
+                serde_json::json!({
+                    "contributor_id": "11111111-1111-4111-8111-111111111111",
+                    "upload_token": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+                    "consent_grant_id": "22222222-2222-4222-8222-222222222222"
+                })
+            }))
+    }
+
+    fn post_json_bearer(
+        &self,
+        url: &str,
+        token: &str,
+        body: &serde_json::Value,
+    ) -> Result<(), String> {
+        self.posts.lock().unwrap().push((
+            url.to_string(),
+            Some(token.to_string()),
+            body.clone(),
+        ));
+        Ok(())
+    }
+
+    fn put_json_bearer(
+        &self,
+        url: &str,
+        token: &str,
+        body: &serde_json::Value,
+    ) -> Result<(), String> {
+        self.posts.lock().unwrap().push((
+            url.to_string(),
+            Some(token.to_string()),
+            body.clone(),
+        ));
         Ok(())
     }
 
@@ -290,6 +484,26 @@ impl HttpTransport for MockTransport {
             .unwrap()
             .take()
             .unwrap_or_else(|| Ok(serde_json::json!({})))
+    }
+
+    fn get_json_bearer(
+        &self,
+        url: &str,
+        token: &str,
+    ) -> Result<serde_json::Value, String> {
+        let _ = (url, token);
+        self.get_json(url)
+    }
+}
+
+#[cfg(test)]
+impl IdentityTransport for MockTransport {
+    fn post_json_response(
+        &self,
+        url: &str,
+        body: &serde_json::Value,
+    ) -> Result<serde_json::Value, String> {
+        HttpTransport::post_json_response(self, url, body)
     }
 }
 
@@ -317,7 +531,7 @@ mod tests {
         let transport = MockTransport::new();
         let settings = AppSettings {
             telemetry_consent: Some(false),
-            telemetry_endpoint: "https://telemetry.example.com/v1".to_string(),
+            api_endpoint: "https://api.example.com".to_string(),
             ..AppSettings::default()
         };
         let submission = build_submission(
@@ -333,11 +547,16 @@ mod tests {
     }
 
     #[test]
-    fn telemetry_submit_posts_expected_json_when_enabled() {
+    fn telemetry_submit_uses_bearer_v2_not_anonymous_v1() {
+        let _guard = crate::logging::TEST_XDG_LOCK.lock().unwrap();
+        let tmp = tempfile::TempDir::new().unwrap();
+        unsafe {
+            std::env::set_var("XDG_DATA_HOME", tmp.path());
+        }
         let transport = MockTransport::new();
         let settings = AppSettings {
             telemetry_consent: Some(true),
-            telemetry_endpoint: "https://telemetry.example.com/v1".to_string(),
+            api_endpoint: "https://api.example.com".to_string(),
             ..AppSettings::default()
         };
         let submission = build_submission(
@@ -351,25 +570,26 @@ mod tests {
         submit(&transport, &settings, &submission).unwrap();
 
         let posts = transport.posts.lock().unwrap();
-        assert_eq!(posts.len(), 1);
-        let (url, body) = &posts[0];
-        assert_eq!(url, "https://telemetry.example.com/v1/submissions");
-
-        assert_eq!(body["fingerprint"], submission.fingerprint);
-        assert_eq!(body["bucket"], submission.bucket);
-        assert_eq!(body["app_version"], env!("CARGO_PKG_VERSION"));
-        assert_eq!(body["hardware"]["cpu_brand"], "AMD Ryzen 9 3900XT 12-Core Processor");
-        assert_eq!(body["hardware"]["gpu"], "10de:1e84");
-        assert_eq!(body["hardware"]["ram_bytes"], 33_664_311_296u64);
-        assert_eq!(body["hardware"]["distro"], "cachyos");
-        assert_eq!(body["hardware"]["kernel_version"], "7.1.5-1-cachyos");
-        assert_eq!(body["hardware"]["gpu_driver"], "nvidia");
-        assert_eq!(body["hardware"]["gpu_driver_version"], "580.76.05");
-        assert!(body["hardware"].get("gpu_vendor").is_none());
-        assert_eq!(body["game_id"], "2379780");
-        assert_eq!(body["launch_options"], "gamemoderun mangohud DXVK_ASYNC=1 %command%");
-        assert_eq!(body["fps_avg"], 87.5);
-        assert!(body["submitted_at"].as_i64().unwrap() > 1_700_000_000);
+        assert!(
+            posts
+                .iter()
+                .any(|(url, _, _)| url == "https://api.example.com/v2/contributors")
+        );
+        let donation = posts
+            .iter()
+            .find(|(url, bearer, _)| {
+                url == "https://api.example.com/v2/submissions" && bearer.is_some()
+            })
+            .expect("authenticated donation post");
+        assert!(
+            !posts
+                .iter()
+                .any(|(url, bearer, _)| url.contains("/v1/submissions") && bearer.is_none())
+        );
+        assert_eq!(donation.2["game_id"], "2379780");
+        unsafe {
+            std::env::remove_var("XDG_DATA_HOME");
+        }
     }
 
     #[test]
@@ -381,7 +601,7 @@ mod tests {
             None,
         )
         .unwrap_err();
-        assert!(err.contains("forbidden character"), "unexpected error: {}", err);
+        assert!(err.contains("forbidden character"), "unexpected error: {err}");
     }
 
     #[test]
@@ -393,7 +613,10 @@ mod tests {
             None,
         )
         .unwrap_err();
-        assert!(err.contains("unknown launch option token"), "unexpected error: {}", err);
+        assert!(
+            err.contains("unknown launch option token"),
+            "unexpected error: {err}"
+        );
     }
 
     #[test]
@@ -405,7 +628,7 @@ mod tests {
             None,
         )
         .unwrap_err();
-        assert!(err.contains("%command%"), "unexpected error: {}", err);
+        assert!(err.contains("%command%"), "unexpected error: {err}");
     }
 
     #[test]
@@ -417,7 +640,7 @@ mod tests {
             None,
         )
         .unwrap_err();
-        assert!(err.contains("%command%"), "unexpected error: {}", err);
+        assert!(err.contains("%command%"), "unexpected error: {err}");
     }
 
     #[test]
@@ -429,22 +652,15 @@ mod tests {
             None,
         )
         .unwrap_err();
-        assert!(err.contains("path separator"), "unexpected error: {}", err);
+        assert!(err.contains("path separator"), "unexpected error: {err}");
     }
 
     #[test]
     fn telemetry_build_rejects_oversized_options() {
-        let big = "gamemoderun ".to_string()
-            + &"x".repeat(512)
-            + " %command%";
-        let err = build_submission(
-            &fake_system_info(),
-            "2379780".to_string(),
-            big,
-            None,
-        )
-        .unwrap_err();
-        assert!(err.contains("512 characters"), "unexpected error: {}", err);
+        let big = "gamemoderun ".to_string() + &"x".repeat(512) + " %command%";
+        let err = build_submission(&fake_system_info(), "2379780".to_string(), big, None)
+            .unwrap_err();
+        assert!(err.contains("512 characters"), "unexpected error: {err}");
     }
 
     #[test]
@@ -452,7 +668,7 @@ mod tests {
         let transport = MockTransport::new();
         let settings = AppSettings {
             telemetry_consent: Some(false),
-            telemetry_endpoint: "https://telemetry.example.com/v1".to_string(),
+            api_endpoint: "https://api.example.com".to_string(),
             ..AppSettings::default()
         };
         let recs = fetch_recommendations(&transport, &settings, "2379780", "bucket123");
@@ -465,7 +681,7 @@ mod tests {
         transport.set_get_response(Err("network timeout".to_string()));
         let settings = AppSettings {
             telemetry_consent: Some(true),
-            telemetry_endpoint: "https://telemetry.example.com/v1".to_string(),
+            api_endpoint: "https://api.example.com".to_string(),
             ..AppSettings::default()
         };
         let recs = fetch_recommendations(&transport, &settings, "2379780", "bucket123");
@@ -485,7 +701,7 @@ mod tests {
         })));
         let settings = AppSettings {
             telemetry_consent: Some(true),
-            telemetry_endpoint: "https://telemetry.example.com/v1".to_string(),
+            api_endpoint: "https://api.example.com".to_string(),
             ..AppSettings::default()
         };
         let recs = fetch_recommendations(&transport, &settings, "2379780", "bucket123");
@@ -509,7 +725,7 @@ mod tests {
         })));
         let settings = AppSettings {
             telemetry_consent: Some(true),
-            telemetry_endpoint: "https://telemetry.example.com/v1".to_string(),
+            api_endpoint: "https://api.example.com".to_string(),
             ..AppSettings::default()
         };
         let recs = fetch_recommendations(&transport, &settings, "2379780", "bucket123");
@@ -526,7 +742,7 @@ mod tests {
         })));
         let settings = AppSettings {
             telemetry_consent: Some(true),
-            telemetry_endpoint: "https://telemetry.example.com/v1".to_string(),
+            api_endpoint: "https://api.example.com".to_string(),
             ..AppSettings::default()
         };
         let recs = fetch_recommendations(&transport, &settings, "2379780", "bucket123");

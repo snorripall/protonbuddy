@@ -39,6 +39,39 @@ impl AppView {
                         })),
                 )
                 .child(
+                    Switch::new("crash-report-toggle")
+                        .label("Allow crash and bug reports")
+                        .checked(self.settings.crash_report_enabled())
+                        .disabled(!self.settings_loaded)
+                        .on_click(cx.listener(|this, value: &bool, _, cx| {
+                            this.set_crash_report_consent(*value, cx);
+                        })),
+                )
+                .child(
+                    div()
+                        .text_sm()
+                        .text_color(cx.theme().muted_foreground)
+                        .child(
+                            "Crash reports are separate from launch-option telemetry. When enabled, reports may include app version, OS/GPU summary, and a redacted log excerpt. Uploads use a silent install credential—no account.",
+                        ),
+                )
+                .child(
+                    Button::new("report-problem")
+                        .label("Report a problem")
+                        .disabled(!self.settings_loaded)
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.open_report_problem_dialog(window, cx);
+                        })),
+                )
+                .when_some(self.report_status.clone(), |this, status| {
+                    this.child(
+                        div()
+                            .text_sm()
+                            .text_color(cx.theme().muted_foreground)
+                            .child(status),
+                    )
+                })
+                .child(
                     div()
                         .text_sm()
                         .text_color(cx.theme().muted_foreground)

@@ -104,6 +104,7 @@ fn print_game_table(games: &[Game]) {
 }
 
 fn main() -> anyhow::Result<()> {
+    protonbuddy_lib::logging::init();
     let cli = Cli::parse();
     run_cli(cli)
 }
@@ -244,10 +245,11 @@ fn run_cli(cli: Cli) -> anyhow::Result<()> {
             }
         }
         Commands::LogTest => {
-            // Initialize tracing for CLI
-            tracing_subscriber::fmt().init();
             tracing::error!("Simulated error from CLI for logging test");
-            println!("Log test completed: Error logged");
+            println!(
+                "Log test completed: Error logged to stderr and {}",
+                protonbuddy_lib::logging::app_log_path().display()
+            );
         }
     }
     Ok(())
