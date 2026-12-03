@@ -67,6 +67,15 @@ pub fn ensure_upload_token<T: IdentityTransport>(
     if !any_upload_consent(settings) {
         return Err("refusing enrollment without feature consent".to_string());
     }
+    ensure_upload_token_for_consented_upload(transport, settings)
+}
+
+/// Like [`ensure_upload_token`], but the caller already asserted this upload is
+/// consented (e.g. an explicit one-shot "Send report" while the toggle is off).
+pub fn ensure_upload_token_for_consented_upload<T: IdentityTransport>(
+    transport: &T,
+    settings: &AppSettings,
+) -> Result<ContributorCredentials, String> {
     if let Some(existing) = load_credentials() {
         if !existing.upload_token.is_empty() {
             return Ok(existing);

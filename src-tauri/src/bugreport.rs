@@ -81,6 +81,8 @@ pub struct Attachment {
 }
 
 /// Redact home paths, Steam userdata segments, emails, and bearer-like tokens.
+///
+/// Newlines and indentation are preserved so panic backtraces stay readable.
 pub fn redact_text(input: &str) -> String {
     let mut out = input.to_string();
     if let Some(home) = dirs::home_dir() {
@@ -89,23 +91,28 @@ pub fn redact_text(input: &str) -> String {
             out = out.replace(home_s.as_ref(), "$HOME");
         }
     }
-    // Collapse Steam userdata absolute remnants that survived $HOME substitution.
-    out = out.replace("/userdata/", "/userdata/<redacted>/");
+    out = redact_userdata_account_segments(&out);
+    out = regex_lite_email(&out);
+    redact_secrets_preserving_whitespace(&out)
+}
 
-    let email = regex_lite_email(&out);
-    out = email;
-
-    // Long base64url-ish tokens (upload tokens are 43 chars).
-    let mut cleaned = String::with_capacity(out.len());
-    for token in out.split_whitespace() {
-        if looks_like_secret(token) {
-            cleaned.push_str("<redacted-token>");
-        } else {
-            cleaned.push_str(token);
-        }
-        cleaned.push(' ');
+/// Replace `/userdata/<account-id>` with `/userdata/<redacted>`, dropping the ID.
+fn redact_userdata_account_segments(input: &str) -> String {
+    const MARKER: &str = "/userdata/";
+    let mut out = String::with_capacity(input.len());
+    let mut rest = input;
+    while let Some(idx) = rest.find(MARKER) {
+        out.push_str(&rest[..idx]);
+        out.push_str(MARKER);
+        out.push_str("<redacted>");
+        rest = &rest[idx + MARKER.len()..];
+        let skip = rest
+            .find(|c: char| c == '/' || c.is_whitespace() || c == '"' || c == '\'')
+            .unwrap_or(rest.len());
+        rest = &rest[skip..];
     }
-    cleaned.trim_end().to_string()
+    out.push_str(rest);
+    out
 }
 
 fn looks_like_secret(token: &str) -> bool {
@@ -113,6 +120,22 @@ fn looks_like_secret(token: &str) -> bool {
     t.len() >= 32
         && t.bytes()
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
+/// Redact long opaque tokens without collapsing newlines or indentation.
+fn redact_secrets_preserving_whitespace(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    for piece in input.split_inclusive(char::is_whitespace) {
+        let trimmed = piece.trim_end_matches(char::is_whitespace);
+        let ws = &piece[trimmed.len()..];
+        if !trimmed.is_empty() && looks_like_secret(trimmed) {
+            out.push_str("<redacted-token>");
+        } else {
+            out.push_str(trimmed);
+        }
+        out.push_str(ws);
+    }
+    out
 }
 
 fn regex_lite_email(input: &str) -> String {
@@ -260,14 +283,34 @@ pub fn submit_report<T: ReportTransport>(
     if !settings.crash_report_enabled() {
         return Err("crash report consent is not enabled".to_string());
     }
-    let creds = identity::ensure_upload_token(transport, settings)?;
+    submit_report_consented(transport, settings, payload)
+}
+
+/// Submit after an explicit user "Send" action.
+///
+/// The click itself is consent for this upload only; the stored toggle is not
+/// required (and must not be flipped from an explicit opt-out by callers).
+pub fn submit_report_user_initiated<T: ReportTransport>(
+    transport: &T,
+    settings: &AppSettings,
+    payload: &BugReportPayload,
+) -> Result<(), String> {
+    submit_report_consented(transport, settings, payload)
+}
+
+fn submit_report_consented<T: ReportTransport>(
+    transport: &T,
+    settings: &AppSettings,
+    payload: &BugReportPayload,
+) -> Result<(), String> {
+    let creds = identity::ensure_upload_token_for_consented_upload(transport, settings)?;
     let url = format!("{}/v2/reports", settings.api_base());
     let body = serde_json::to_value(payload).map_err(|e| e.to_string())?;
     match transport.post_json_bearer(&url, &creds.upload_token, &body) {
         Ok(()) => Ok(()),
         Err(e) if e.contains("401") || e.to_lowercase().contains("credential") => {
             let _ = identity::clear_credentials();
-            let creds = identity::ensure_upload_token(transport, settings)?;
+            let creds = identity::ensure_upload_token_for_consented_upload(transport, settings)?;
             transport.post_json_bearer(&url, &creds.upload_token, &body)
         }
         Err(e) => Err(e),
@@ -309,11 +352,21 @@ pub fn submit_user_report<T: ReportTransport>(
         pending.as_ref().map(|(_, t)| t.as_str()),
         user_note,
     );
-    submit_report(transport, settings, &payload)?;
+    submit_report_user_initiated(transport, settings, &payload)?;
     if let Some((path, _)) = pending {
         let _ = archive_crash(&path);
     }
     Ok(())
+}
+
+/// Whether confirming "Report a problem" should persist crash consent as enabled.
+///
+/// Only `None` (never asked) becomes `Some(true)`. An explicit opt-out stays off.
+pub fn persist_consent_on_report_problem(current: Option<bool>) -> Option<bool> {
+    match current {
+        None => Some(true),
+        other => other,
+    }
 }
 
 #[cfg(test)]
@@ -338,18 +391,80 @@ mod tests {
     }
 
     #[test]
-    fn redact_strips_home_and_email() {
+    fn redact_strips_home_email_and_steam_account_id() {
         let home = dirs::home_dir().unwrap();
         let sample = format!(
-            "log path {}/Steam/userdata/123 and user@example.com token {}",
+            "log path {}/Steam/userdata/12345678/config and user@example.com token {}",
             home.display(),
             "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
         );
         let redacted = redact_text(&sample);
         assert!(!redacted.contains(home.to_string_lossy().as_ref()));
         assert!(redacted.contains("$HOME"));
+        assert!(redacted.contains("/userdata/<redacted>/config"));
+        assert!(
+            !redacted.contains("12345678"),
+            "Steam account id must not survive redaction: {redacted}"
+        );
         assert!(redacted.contains("<redacted-email>"));
         assert!(redacted.contains("<redacted-token>"));
+    }
+
+    #[test]
+    fn redact_preserves_newlines_and_indentation() {
+        let panic = "thread panicked\n  at src/ui/app.rs:42\nbacktrace:\n  frame_a\n  frame_b\n";
+        let redacted = redact_text(panic);
+        assert!(redacted.contains('\n'));
+        assert_eq!(redacted, panic);
+        assert!(redacted.contains("  at src/ui/app.rs:42"));
+        assert!(redacted.contains("  frame_a\n  frame_b\n"));
+    }
+
+    #[test]
+    fn redact_userdata_without_home_still_drops_account_segment() {
+        let redacted = redact_text("/mnt/Steam/userdata/99887766/localconfig.vdf");
+        assert_eq!(redacted, "/mnt/Steam/userdata/<redacted>/localconfig.vdf");
+        assert!(!redacted.contains("99887766"));
+    }
+
+    #[test]
+    fn persist_consent_on_report_problem_only_fills_unset() {
+        assert_eq!(persist_consent_on_report_problem(None), Some(true));
+        assert_eq!(persist_consent_on_report_problem(Some(false)), Some(false));
+        assert_eq!(persist_consent_on_report_problem(Some(true)), Some(true));
+    }
+
+    #[test]
+    fn user_initiated_submit_works_without_flipping_opt_out() {
+        let _guard = crate::logging::TEST_XDG_LOCK.lock().unwrap();
+        let tmp = tempfile::TempDir::new().unwrap();
+        unsafe {
+            std::env::set_var("XDG_DATA_HOME", tmp.path());
+        }
+        let transport = MockReportTransport {
+            enroll: serde_json::json!({
+                "contributor_id": "11111111-1111-4111-8111-111111111111",
+                "upload_token": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+                "consent_grant_id": "22222222-2222-4222-8222-222222222222"
+            }),
+            posts: Mutex::new(Vec::new()),
+        };
+        let settings = AppSettings {
+            crash_report_consent: Some(false),
+            api_endpoint: "https://api.example.com".to_string(),
+            ..AppSettings::default()
+        };
+        assert_eq!(
+            persist_consent_on_report_problem(settings.crash_report_consent),
+            Some(false)
+        );
+        let payload = build_report(&fake_hw(), ReportKind::UserFeedback, None, Some("hi"));
+        assert!(submit_report(&transport, &settings, &payload).is_err());
+        submit_report_user_initiated(&transport, &settings, &payload).unwrap();
+        assert_eq!(settings.crash_report_consent, Some(false));
+        unsafe {
+            std::env::remove_var("XDG_DATA_HOME");
+        }
     }
 
     #[test]

@@ -137,7 +137,9 @@ impl AppView {
                 .on_ok(move |_, _, cx| {
                     view_ok
                         .update(cx, |this, cx| {
-                            if this.settings.crash_report_consent != Some(true) {
+                            // Only enable the stored toggle when consent was never set.
+                            // An explicit opt-out must stay off; Send is one-shot consent.
+                            if this.settings.crash_report_consent.is_none() {
                                 this.set_crash_report_consent(true, cx);
                             }
                             this.submit_user_problem_report(cx);
