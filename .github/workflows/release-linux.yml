@@ -1,9 +1,9 @@
 name: Linux release
 
+# Manual process: a human bumps Cargo.toml, commits, tags v*, and pushes the tag.
+# This workflow builds packages and publishes a GitHub Release for that tag only.
 on:
   push:
-    branches:
-      - main
     tags:
       - "v*"
 
@@ -11,8 +11,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: linux-release
-  queue: max
+  group: linux-release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   packages:
