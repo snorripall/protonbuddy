@@ -10,7 +10,7 @@ pub(super) fn validate_changes(
     settings: &AppSettings,
     previous: Option<&AppSettings>,
 ) -> Result<(), SettingsError> {
-    if !endpoint_valid(&settings.telemetry_endpoint) {
+    if !endpoint_valid(&settings.telemetry_endpoint) || !endpoint_valid(&settings.api_endpoint) {
         return Err(SettingsError::InvalidEndpoint);
     }
     if let Some(root) = &settings.selected_steam_root {

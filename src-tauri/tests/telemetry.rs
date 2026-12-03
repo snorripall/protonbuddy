@@ -1,5 +1,6 @@
 #![cfg(feature = "telemetry")]
 
+use protonbuddy_lib::identity::IdentityTransport;
 use protonbuddy_lib::models::SystemInfo;
 use protonbuddy_lib::params::export_whitelist;
 use protonbuddy_lib::settings::AppSettings;
@@ -19,7 +20,7 @@ use tempfile::TempDir;
 /// `telemetry.rs` is `#[cfg(test)]` and therefore not exported from the lib crate,
 /// so this suite defines its own counting implementation of `HttpTransport`.
 struct CountingTransport {
-    posts: Mutex<Vec<(String, serde_json::Value)>>,
+    posts: Mutex<Vec<(String, Option<String>, serde_json::Value)>>,
     gets: Mutex<Vec<String>>,
     get_response: Mutex<Option<Result<serde_json::Value, String>>>,
     post_count: AtomicUsize,
@@ -45,8 +46,52 @@ impl CountingTransport {
 impl HttpTransport for CountingTransport {
     fn post_json(&self, url: &str, body: &serde_json::Value) -> Result<(), String> {
         self.post_count.fetch_add(1, Ordering::SeqCst);
-        self.posts.lock().unwrap().push((url.to_string(), body.clone()));
+        self.posts
+            .lock()
+            .unwrap()
+            .push((url.to_string(), None, body.clone()));
         Ok(())
+    }
+
+    fn post_json_response(
+        &self,
+        url: &str,
+        body: &serde_json::Value,
+    ) -> Result<serde_json::Value, String> {
+        self.post_count.fetch_add(1, Ordering::SeqCst);
+        self.posts
+            .lock()
+            .unwrap()
+            .push((url.to_string(), None, body.clone()));
+        Ok(json!({
+            "contributor_id": "11111111-1111-4111-8111-111111111111",
+            "upload_token": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "consent_grant_id": "22222222-2222-4222-8222-222222222222"
+        }))
+    }
+
+    fn post_json_bearer(
+        &self,
+        url: &str,
+        token: &str,
+        body: &serde_json::Value,
+    ) -> Result<(), String> {
+        self.post_count.fetch_add(1, Ordering::SeqCst);
+        self.posts.lock().unwrap().push((
+            url.to_string(),
+            Some(token.to_string()),
+            body.clone(),
+        ));
+        Ok(())
+    }
+
+    fn put_json_bearer(
+        &self,
+        url: &str,
+        token: &str,
+        body: &serde_json::Value,
+    ) -> Result<(), String> {
+        self.post_json_bearer(url, token, body)
     }
 
     fn get_json(&self, url: &str) -> Result<serde_json::Value, String> {
@@ -57,6 +102,25 @@ impl HttpTransport for CountingTransport {
             .unwrap()
             .take()
             .unwrap_or_else(|| Ok(json!({})))
+    }
+
+    fn get_json_bearer(
+        &self,
+        url: &str,
+        token: &str,
+    ) -> Result<serde_json::Value, String> {
+        let _ = token;
+        self.get_json(url)
+    }
+}
+
+impl IdentityTransport for CountingTransport {
+    fn post_json_response(
+        &self,
+        url: &str,
+        body: &serde_json::Value,
+    ) -> Result<serde_json::Value, String> {
+        HttpTransport::post_json_response(self, url, body)
     }
 }
 
@@ -154,7 +218,7 @@ fn consent_true_valid_options_payload_matches_contract() {
     let transport = CountingTransport::new();
     let settings = AppSettings {
         telemetry_consent: Some(true),
-        telemetry_endpoint: "https://telemetry.example.com/v1".to_string(),
+        api_endpoint: "https://api.example.com".to_string(),
         ..AppSettings::default()
     };
 
@@ -168,13 +232,27 @@ fn consent_true_valid_options_payload_matches_contract() {
 
     submit(&transport, &settings, &submission).unwrap();
 
-    assert_eq!(transport.post_count.load(Ordering::SeqCst), 1);
     let posts = transport.posts.lock().unwrap();
-    let (url, body) = &posts[0];
-    assert_eq!(url, "https://telemetry.example.com/v1/submissions");
+    assert!(
+        posts
+            .iter()
+            .any(|(url, bearer, _)| url.ends_with("/v2/contributors") && bearer.is_none())
+    );
+    let donation = posts
+        .iter()
+        .find(|(url, bearer, _)| url.ends_with("/v2/submissions") && bearer.is_some())
+        .expect("bearer donation");
+    assert_eq!(
+        donation.0,
+        "https://api.example.com/v2/submissions"
+    );
+    assert!(
+        !posts
+            .iter()
+            .any(|(url, bearer, _)| url.contains("/v1/submissions") && bearer.is_none())
+    );
 
-    // submitted_at is dynamic; pin it to the actual value for an exact
-    // payload comparison, then assert it is a recent unix timestamp.
+    let body = &donation.2;
     let submitted_at = body["submitted_at"].as_i64().unwrap();
     assert!(submitted_at > 1_700_000_000);
 
@@ -222,25 +300,14 @@ fn hostile_options_rejected_before_transport() {
         ),
     ];
 
-    for (options, expected_fragment) in cases {
-        let err = build_submission(
-            &hw,
-            "2379780".to_string(),
-            options.to_string(),
-            None,
-        )
-        .unwrap_err();
+    for (options, needle) in cases {
+        let err = build_submission(&hw, "2379780".to_string(), options.to_string(), None)
+            .unwrap_err();
         assert!(
-            err.contains(expected_fragment),
-            "expected error containing '{}' for options '{}', got: {}",
-            expected_fragment,
-            options,
-            err
+            err.contains(needle),
+            "options={options:?} err={err} needle={needle}"
         );
     }
-
-    // No transport call was possible because every payload was refused at
-    // build_submission time.
     assert_eq!(transport.post_count.load(Ordering::SeqCst), 0);
 }
 
@@ -259,7 +326,7 @@ fn fetch_poisoned_response_drops_bad_keeps_good() {
     })));
     let settings = AppSettings {
         telemetry_consent: Some(true),
-        telemetry_endpoint: "https://telemetry.example.com/v1".to_string(),
+        api_endpoint: "https://api.example.com".to_string(),
         ..AppSettings::default()
     };
 
@@ -306,4 +373,27 @@ fn whitelist_export_matches_validation_struct() {
     assert!(wrappers.iter().any(|v| v == "gamemoderun"));
     assert!(env_vars.iter().any(|v| v == "DXVK_ASYNC"));
     assert!(env_vars.iter().any(|v| v == "PROTON_FORCE_LARGE_ADDRESS_AWARE"));
+}
+
+#[test]
+fn recommendations_fetch_uses_api_base_v1_read_path() {
+    let _ = fixed_salt_setup();
+    let transport = CountingTransport::new();
+    transport.set_get_response(Ok(json!({
+        "recommendations": [
+            { "launch_options": "gamemoderun %command%", "submissions": 10, "fps_avg": 60.0 }
+        ]
+    })));
+    let settings = AppSettings {
+        telemetry_consent: Some(true),
+        api_endpoint: "https://api.example.com".to_string(),
+        ..AppSettings::default()
+    };
+    let recs = fetch_recommendations(&transport, &settings, "2379780", "bucket123");
+    assert_eq!(recs.len(), 1);
+    let gets = transport.gets.lock().unwrap();
+    assert_eq!(
+        gets[0],
+        "https://api.example.com/v1/recommendations?game_id=2379780&bucket=bucket123"
+    );
 }

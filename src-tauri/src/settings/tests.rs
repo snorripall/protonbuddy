@@ -12,12 +12,13 @@ fn test_default_settings() {
     );
     assert_eq!(defaults.update_interval_mins, 24 * 60);
     assert_eq!(defaults.telemetry_consent, None);
-    assert_eq!(
-        defaults.telemetry_endpoint,
-        "https://telemetry.protonbuddy.app/v1"
-    );
+    assert_eq!(defaults.crash_report_consent, None);
+    assert_eq!(defaults.api_endpoint, "https://api.protonbuddy.app");
+    assert_eq!(defaults.telemetry_endpoint, "https://api.protonbuddy.app");
     assert!(!defaults.telemetry_enabled());
+    assert!(!defaults.crash_report_enabled());
     assert!(defaults.should_prompt_consent());
+    assert!(defaults.should_prompt_crash_consent());
 }
 
 #[test]
@@ -35,6 +36,17 @@ fn test_should_prompt_consent_transitions() {
 }
 
 #[test]
+fn test_crash_consent_transitions() {
+    let mut settings = AppSettings::default();
+    assert!(settings.should_prompt_crash_consent());
+    settings.crash_report_consent = Some(false);
+    assert!(!settings.should_prompt_crash_consent());
+    assert!(!settings.crash_report_enabled());
+    settings.crash_report_consent = Some(true);
+    assert!(settings.crash_report_enabled());
+}
+
+#[test]
 fn test_round_trip() {
     let tmp = TempDir::new().unwrap();
     let path = tmp.path().join("settings.json");
@@ -45,7 +57,9 @@ fn test_round_trip() {
         proton_prefix: "/custom/path".to_string(),
         update_interval_mins: 60,
         telemetry_consent: Some(true),
-        telemetry_endpoint: "https://telemetry.protonbuddy.app/v1".to_string(),
+        crash_report_consent: Some(true),
+        api_endpoint: "https://api.protonbuddy.app".to_string(),
+        telemetry_endpoint: "https://api.protonbuddy.app".to_string(),
         ..AppSettings::default()
     };
 
@@ -53,6 +67,7 @@ fn test_round_trip() {
     let loaded = load_from(&path);
     assert_eq!(loaded, settings);
     assert!(loaded.telemetry_enabled());
+    assert!(loaded.crash_report_enabled());
     assert!(!loaded.should_prompt_consent());
 }
 
@@ -67,6 +82,8 @@ fn test_telemetry_consent_false_round_trip() {
         proton_prefix: default_proton_prefix(),
         update_interval_mins: default_update_interval_mins(),
         telemetry_consent: Some(false),
+        crash_report_consent: Some(false),
+        api_endpoint: default_api_endpoint(),
         telemetry_endpoint: default_telemetry_endpoint(),
         ..AppSettings::default()
     };
@@ -88,10 +105,9 @@ fn test_missing_telemetry_fields_use_defaults() {
     assert!(loaded.scan_on_startup); // default
     assert_eq!(loaded.update_interval_mins, 24 * 60); // default
     assert_eq!(loaded.telemetry_consent, None);
-    assert_eq!(
-        loaded.telemetry_endpoint,
-        "https://telemetry.protonbuddy.app/v1"
-    );
+    assert_eq!(loaded.crash_report_consent, None);
+    assert_eq!(loaded.api_endpoint, "https://api.protonbuddy.app");
+    assert_eq!(loaded.telemetry_endpoint, "https://api.protonbuddy.app");
     assert!(loaded.should_prompt_consent());
 }
 

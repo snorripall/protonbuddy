@@ -29,7 +29,7 @@ impl AppView {
                         )
                         .child(
                             div().text_sm().child(
-                                "No personal information, file paths, or IP addresses are stored. You can change this anytime in Settings.",
+                                "No personal information, file paths, or IP addresses are stored. Uploads use a silent install credential (no account). You can change this anytime in Settings.",
                             ),
                         )
                         .button_props(
@@ -50,6 +50,75 @@ impl AppView {
                             view_cancel
                                 .update(cx, |this, cx| {
                                     this.set_telemetry_consent(false, cx);
+                                })
+                                .is_ok()
+                        })
+                });
+            });
+        }
+    }
+
+    /// After a local panic dump is found, ask whether to send a crash report.
+    pub(super) fn prompt_crash_report(&self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.settings.crash_report_consent == Some(false) {
+            return;
+        }
+        if !protonbuddy_lib::logging::pending_crashes().is_empty() {
+            let view = cx.weak_entity();
+            let needs_consent = self.settings.should_prompt_crash_consent();
+            window.defer(cx, move |window, cx| {
+                window.open_dialog(cx, move |dialog, _, _cx| {
+                    let view_ok = view.clone();
+                    let view_cancel = view.clone();
+                    dialog
+                        .title("Send crash report?")
+                        .w(px(520.))
+                        .child(
+                            div().text_sm().child(
+                                "ProtonBuddy found a crash dump from a previous session. With your permission, a report can be sent including:",
+                            ),
+                        )
+                        .child(
+                            div().text_sm().child(
+                                "• App version and OS/GPU summary\n\
+                                 • Redacted panic message and a short log excerpt\n\
+                                 • No Steam account data, file paths, or passwords",
+                            ),
+                        )
+                        .child(
+                            div().text_sm().child(
+                                "Crash reporting is separate from launch-option telemetry. Uploads use a silent install credential (no account). You can change this in Settings.",
+                            ),
+                        )
+                        .button_props(
+                            DialogButtonProps::default()
+                                .ok_text(if needs_consent {
+                                    "Enable and send"
+                                } else {
+                                    "Send report"
+                                })
+                                .cancel_text(if needs_consent {
+                                    "No thanks"
+                                } else {
+                                    "Not now"
+                                }),
+                        )
+                        .confirm()
+                        .keyboard(false)
+                        .on_ok(move |_, _, cx| {
+                            view_ok
+                                .update(cx, |this, cx| {
+                                    this.set_crash_report_consent(true, cx);
+                                    this.submit_pending_crash_report(cx);
+                                })
+                                .is_ok()
+                        })
+                        .on_cancel(move |_, _, cx| {
+                            view_cancel
+                                .update(cx, |this, cx| {
+                                    if this.settings.should_prompt_crash_consent() {
+                                        this.set_crash_report_consent(false, cx);
+                                    }
                                 })
                                 .is_ok()
                         })

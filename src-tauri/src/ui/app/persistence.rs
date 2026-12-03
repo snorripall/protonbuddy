@@ -1,7 +1,7 @@
 use super::AppView;
 use crate::ui::settings::SaveState;
-use gpui::{Context, Window};
-use gpui_component::theme::ThemeMode;
+use gpui::{Context, Window, div, prelude::*, px};
+use gpui_component::{WindowExt, theme::ThemeMode};
 use protonbuddy_lib::settings;
 
 impl AppView {
@@ -27,6 +27,7 @@ impl AppView {
                             cx,
                         );
                         view.prompt_telemetry_consent(window, cx);
+                        view.prompt_crash_report(window, cx);
                     }
                     Err(error) => {
                         tracing::warn!(%error, "Native settings load failed; editing disabled");
@@ -58,6 +59,128 @@ impl AppView {
     pub(super) fn set_telemetry_consent(&mut self, enabled: bool, cx: &mut Context<Self>) {
         self.settings.telemetry_consent = Some(enabled);
         self.persist_settings(cx);
+    }
+
+    pub(super) fn set_crash_report_consent(&mut self, enabled: bool, cx: &mut Context<Self>) {
+        self.settings.crash_report_consent = Some(enabled);
+        self.persist_settings(cx);
+    }
+
+    #[cfg(feature = "telemetry")]
+    pub(super) fn submit_pending_crash_report(&mut self, cx: &mut Context<Self>) {
+        if !self.settings.crash_report_enabled() {
+            return;
+        }
+        self.report_status = Some("Sending crash report…".to_string());
+        cx.notify();
+        let settings = self.settings.clone();
+        let this = cx.weak_entity();
+        cx.spawn(async move |_, cx| {
+            let result = cx
+                .background_executor()
+                .spawn(async move {
+                    let hw = protonbuddy_lib::system::get_system_info();
+                    let transport = protonbuddy_lib::telemetry::AttohttpcTransport;
+                    protonbuddy_lib::bugreport::submit_pending_crash(
+                        &transport, &settings, &hw, None,
+                    )
+                })
+                .await;
+            let _ = this.update(cx, |view, cx| {
+                view.report_status = Some(match result {
+                    Ok(Some(_)) => "Crash report sent. Thank you.".to_string(),
+                    Ok(None) => "No pending crash dump to send.".to_string(),
+                    Err(error) => format!("Could not send crash report: {error}"),
+                });
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    #[cfg(not(feature = "telemetry"))]
+    pub(super) fn submit_pending_crash_report(&mut self, cx: &mut Context<Self>) {
+        self.report_status =
+            Some("Crash reporting requires the telemetry build feature.".to_string());
+        cx.notify();
+    }
+
+    pub(super) fn open_report_problem_dialog(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let view = cx.weak_entity();
+        window.open_dialog(cx, move |dialog, _, _cx| {
+            let view_ok = view.clone();
+            let view_cancel = view.clone();
+            dialog
+                .title("Report a problem")
+                .w(px(520.))
+                .child(
+                    div().text_sm().child(
+                        "Send a diagnostic report with app version, OS/GPU summary, a redacted log excerpt, and any pending crash dump. No Steam account data, passwords, or absolute home paths are uploaded.",
+                    ),
+                )
+                .child(
+                    div().text_sm().child(
+                        "Sending enables crash/bug report consent if it was unset. Uploads use a silent install credential—no account setup.",
+                    ),
+                )
+                .button_props(
+                    gpui_component::dialog::DialogButtonProps::default()
+                        .ok_text("Send report")
+                        .cancel_text("Cancel"),
+                )
+                .confirm()
+                .keyboard(false)
+                .on_ok(move |_, _, cx| {
+                    view_ok
+                        .update(cx, |this, cx| {
+                            if this.settings.crash_report_consent != Some(true) {
+                                this.set_crash_report_consent(true, cx);
+                            }
+                            this.submit_user_problem_report(cx);
+                        })
+                        .is_ok()
+                })
+                .on_cancel(move |_, _, cx| view_cancel.update(cx, |_, _| {}).is_ok())
+        });
+    }
+
+    #[cfg(feature = "telemetry")]
+    pub(super) fn submit_user_problem_report(&mut self, cx: &mut Context<Self>) {
+        self.report_status = Some("Sending problem report…".to_string());
+        cx.notify();
+        let settings = self.settings.clone();
+        let this = cx.weak_entity();
+        cx.spawn(async move |_, cx| {
+            let result = cx
+                .background_executor()
+                .spawn(async move {
+                    let hw = protonbuddy_lib::system::get_system_info();
+                    let transport = protonbuddy_lib::telemetry::AttohttpcTransport;
+                    protonbuddy_lib::bugreport::submit_user_report(
+                        &transport, &settings, &hw, None,
+                    )
+                })
+                .await;
+            let _ = this.update(cx, |view, cx| {
+                view.report_status = Some(match result {
+                    Ok(()) => "Problem report sent. Thank you.".to_string(),
+                    Err(error) => format!("Could not send report: {error}"),
+                });
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    #[cfg(not(feature = "telemetry"))]
+    pub(super) fn submit_user_problem_report(&mut self, cx: &mut Context<Self>) {
+        self.report_status =
+            Some("Problem reporting requires the telemetry build feature.".to_string());
+        cx.notify();
     }
 
     fn persist_settings(&mut self, cx: &mut Context<Self>) {

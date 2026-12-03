@@ -36,7 +36,7 @@ impl AssetSource for FsAssets {
 }
 
 pub fn run() {
-    tracing_subscriber::fmt().init();
+    protonbuddy_lib::logging::init();
 
     gpui::Application::new()
         .with_assets(FsAssets)
