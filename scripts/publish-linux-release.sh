@@ -31,17 +31,15 @@ for pair in "$appimage:ProtonBuddy-x86_64.AppImage" \
     assets+=("dist/latest/$stable" "dist/latest/$stable.sha256")
 done
 
+# Tags are created manually; the Action only publishes for an existing tag.
 tag_ref="refs/tags/$tag"
-if git show-ref --verify --quiet "$tag_ref"; then
-    if [[ $(git rev-parse "$tag_ref^{commit}") != "$revision" ]]; then
-        printf '%s already points to a different source snapshot\n' "$tag" >&2
-        exit 1
-    fi
-else
-    git -c user.name='github-actions[bot]' \
-        -c user.email=41898282+github-actions[bot]@users.noreply.github.com \
-        tag -a "$tag" -m "ProtonBuddy release from $SOURCE_REVISION"
-    git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin "$tag_ref"
+if ! git show-ref --verify --quiet "$tag_ref"; then
+    printf 'Missing release tag %s; create and push it manually before publishing\n' "$tag" >&2
+    exit 1
+fi
+if [[ $(git rev-parse "$tag_ref^{commit}") != "$revision" ]]; then
+    printf '%s points to a different commit than the packaged source snapshot\n' "$tag" >&2
+    exit 1
 fi
 
 if release=$(gh release view "$tag" --json isDraft,assets,isPrerelease 2>&1); then
@@ -61,10 +59,15 @@ if release=$(gh release view "$tag" --json isDraft,assets,isPrerelease 2>&1); th
         exit 0
     fi
 elif [[ $release == "release not found" ]]; then
+    # Prefer GitHub-generated notes covering every commit since the previous tag.
+    notes=(--generate-notes)
+    previous_tag=$(git describe --tags --abbrev=0 --match 'v*' "$tag^" 2>/dev/null || true)
+    if [[ -n "$previous_tag" ]]; then
+        notes+=(--notes-start-tag "$previous_tag")
+    fi
+    # Optional curated notes are prepended to the generated changelog.
     if [[ -f "docs/releases/$VERSION.md" ]]; then
-        notes=(--notes-file "docs/releases/$VERSION.md")
-    else
-        notes=(--notes "Verified Linux x86_64 packages for [source commit \`${SOURCE_REVISION:0:12}\`](https://github.com/$GITHUB_REPOSITORY/commit/$SOURCE_REVISION).")
+        notes+=(--notes-file "docs/releases/$VERSION.md")
     fi
     gh release create "$tag" --draft --verify-tag --title "Proton Buddy $VERSION" "${notes[@]}"
 else
@@ -79,7 +82,7 @@ if latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>&
     latest_revision=$(git rev-parse --verify "refs/tags/$latest^{commit}")
     if [[ $SOURCE_REVISION != "$latest_revision" ]] &&
         git merge-base --is-ancestor "$SOURCE_REVISION" "$latest_revision"; then
-        promote=false  # A late run on an older main commit must not replace Latest.
+        promote=false  # A late run on an older tag must not replace Latest.
     fi
 elif [[ $latest != *"(HTTP 404)"* ]]; then
     printf '%s\n' "$latest" >&2
