@@ -5,17 +5,24 @@ tag="v$VERSION"
 revision=$(git rev-parse HEAD)
 native_version=${VERSION//-/\~}
 
-(cd dist/alpha && sha256sum --strict -c SHA256SUMS)
 appimage="ProtonBuddy-$VERSION-x86_64.AppImage"
 deb="protonbuddy_${native_version}-1_amd64.deb"
 rpm="protonbuddy-${native_version}-1.x86_64.rpm"
 snap="protonbuddy_${VERSION}_amd64.snap"
+(cd dist/alpha && sha256sum --strict -c SHA256SUMS "$appimage.sha256")
+
+# GitHub rewrites tildes in asset names. Stage its actual filenames and checksums
+# without changing the packages' local output names or internal versions.
+mkdir -p dist/github dist/latest
+for asset in "$appimage" "$appimage.sha256" "$deb" "$rpm" "$snap" PKGBUILD protonbuddy-bin.SRCINFO; do
+    ln -- "dist/alpha/$asset" "dist/github/${asset//\~/.}"
+done
+(cd dist/github && sha256sum *.AppImage *.deb *.rpm *.snap PKGBUILD protonbuddy-bin.SRCINFO > SHA256SUMS)
 assets=(
-    "dist/alpha/$appimage" "dist/alpha/$appimage.sha256"
-    "dist/alpha/$deb" "dist/alpha/$rpm" "dist/alpha/$snap"
-    dist/alpha/{PKGBUILD,protonbuddy-bin.SRCINFO,SHA256SUMS}
+    "dist/github/$appimage" "dist/github/$appimage.sha256"
+    "dist/github/${deb//\~/.}" "dist/github/${rpm//\~/.}" "dist/github/$snap"
+    dist/github/{PKGBUILD,protonbuddy-bin.SRCINFO,SHA256SUMS}
 )
-mkdir -p dist/latest
 for pair in "$appimage:ProtonBuddy-x86_64.AppImage" \
     "$deb:protonbuddy-amd64.deb" "$rpm:protonbuddy-x86_64.rpm" "$snap:protonbuddy-amd64.snap"; do
     stable=${pair#*:}
@@ -44,7 +51,11 @@ if release=$(gh release view "$tag" --json isDraft,assets,isPrerelease 2>&1); th
             exit 1
         fi
         for asset in "${assets[@]}"; do
-            jq -e --arg name "${asset##*/}" 'any(.assets[]; .name == $name)' <<< "$release" > /dev/null
+            if ! jq -e --arg name "${asset##*/}" 'any(.assets[]; .name == $name and .state == "uploaded")' \
+                <<< "$release" > /dev/null; then
+                printf 'Existing release %s is missing %s\n' "$tag" "${asset##*/}" >&2
+                exit 1
+            fi
         done
         printf '%s is already published\n' "$tag"
         exit 0

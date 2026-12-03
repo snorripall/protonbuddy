@@ -177,6 +177,8 @@ CI uses `docs/releases/<version>.md` when present and generates notes otherwise.
 The Latest release has stable download names: `ProtonBuddy-x86_64.AppImage`,
 `protonbuddy-amd64.deb`, `protonbuddy-x86_64.rpm`, and `protonbuddy-amd64.snap`,
 each with a matching `.sha256` file. Versioned downloads remain available.
+On GitHub, versioned `.deb` and `.rpm` filenames use `.` where local filenames
+use `~`; package versions themselves are unchanged.
 
 </details>
 
