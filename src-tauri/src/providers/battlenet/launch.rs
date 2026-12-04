@@ -250,11 +250,15 @@ fn resolve_proton(context: &SteamContext, prefix_app_id: Option<&str>) -> Result
         }
     }
 
-    // Prefer the settings proton_prefix when it points at a real tool directory.
+    // Prefer an explicit absolute settings override when it points at a real tool.
+    // Empty/relative values must not resolve against cwd (e.g. a stray ./proton).
     let settings = crate::settings::load();
-    let configured = PathBuf::from(&settings.proton_prefix);
-    if configured.join("proton").is_file() {
-        return Ok(configured);
+    let configured = settings.proton_prefix.trim();
+    if !configured.is_empty() {
+        let configured = PathBuf::from(configured);
+        if configured.is_absolute() && configured.join("proton").is_file() {
+            return Ok(configured);
+        }
     }
 
     let mut search_roots = vec![context.installation.root().join("compatibilitytools.d")];

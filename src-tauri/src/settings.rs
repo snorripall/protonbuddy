@@ -106,7 +106,8 @@ fn default_scan_on_startup() -> bool {
 }
 
 fn default_proton_prefix() -> String {
-    "/opt/homebrew/share/steam/compatibilitytools.d/Proton-9.0/".to_string()
+    // Empty: resolve Proton at runtime from Steam libraries / compatibilitytools.d.
+    String::new()
 }
 
 fn default_update_interval_mins() -> u32 {
