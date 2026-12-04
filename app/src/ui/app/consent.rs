@@ -1,6 +1,11 @@
 use super::AppView;
-use gpui::{Context, Window, div, prelude::*, px};
+use gpui::{Context, Window, div, prelude::*, px, rgb};
 use gpui_component::{WindowExt, dialog::DialogButtonProps};
+
+/// Opaque panel fill so dialog copy stays readable over the 85% black scrim.
+fn dialog_panel_bg() -> gpui::Hsla {
+    rgb(0x1a1b1f).into()
+}
 
 impl AppView {
     pub(super) fn prompt_telemetry_consent(&self, window: &mut Window, cx: &mut Context<Self>) {
@@ -13,6 +18,7 @@ impl AppView {
                     let view_cancel = view.clone();
                     dialog
                         .title("Help improve ProtonBuddy?")
+                        .bg(dialog_panel_bg())
                         .w(px(480.))
                         .child(
                             div().text_sm().child(
@@ -75,6 +81,7 @@ impl AppView {
                     let view_cancel = view.clone();
                     dialog
                         .title("Send crash report?")
+                        .bg(dialog_panel_bg())
                         .w(px(520.))
                         .child(
                             div().text_sm().child(

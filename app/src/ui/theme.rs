@@ -1,4 +1,4 @@
-use gpui::{App, Window, px, rgb};
+use gpui::{App, Window, hsla, px, rgb};
 use gpui_component::theme::{Theme, ThemeMode};
 
 /// Design-01's native palette. Apply after mode changes because those reload
@@ -93,5 +93,9 @@ pub fn apply(mode: ThemeMode, window: &mut Window, cx: &mut App) {
     theme.radius_lg = px(0.);
     theme.shadow = false;
     theme.tile_shadow = false;
+    // Confirm dialogs are hosted in AppView's absolute dialog layer, which
+    // paints the 85% black scrim. Keep gpui-component's own overlay clear so
+    // the two layers do not stack to near-opaque black.
+    theme.overlay = hsla(0., 0., 0., 0.);
     window.refresh();
 }
