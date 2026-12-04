@@ -101,6 +101,7 @@ pub fn parse_app_manifest(path: &Path) -> Result<Game, Box<dyn std::error::Error
         bytes_downloaded: manifest.bytes_downloaded,
         bytes_to_download: manifest.bytes_to_download,
         dlss: None,
+        provider: "steam".to_string(),
     })
 }
 

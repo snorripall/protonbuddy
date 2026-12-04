@@ -1,5 +1,9 @@
 use std::collections::HashMap;
 
+fn default_steam_provider() -> String {
+    "steam".to_string()
+}
+
 #[derive(serde::Serialize, serde::Deserialize, Debug, Clone)]
 pub struct Game {
     pub id: String,
@@ -16,6 +20,31 @@ pub struct Game {
     pub bytes_to_download: Option<u64>,
     #[serde(default)]
     pub dlss: Option<crate::dlss::DlssInfo>,
+    /// Library source: `"steam"` (default) or a non-Steam provider id such as `"battlenet"`.
+    #[serde(default = "default_steam_provider")]
+    pub provider: String,
+}
+
+impl Game {
+    pub fn provider_id(&self) -> &str {
+        if self.provider.is_empty() {
+            "steam"
+        } else {
+            &self.provider
+        }
+    }
+
+    pub fn is_steam_provider(&self) -> bool {
+        self.provider_id() == "steam"
+    }
+
+    /// Steam Play app id when this entry is a Steam title.
+    pub fn steam_app_id(&self) -> Option<u32> {
+        if !self.is_steam_provider() {
+            return None;
+        }
+        self.id.parse().ok().filter(|id| *id != 0)
+    }
 }
 
 #[derive(serde::Deserialize)]

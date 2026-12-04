@@ -124,8 +124,14 @@ pub fn get_cached_games_filtered(
 
     let rows = stmt
         .query_map([], |row| {
+            let id: String = row.get(0)?;
+            let provider = if let Some((provider, _)) = id.split_once(':') {
+                provider.to_string()
+            } else {
+                "steam".to_string()
+            };
             Ok(Game {
-                id: row.get(0)?,
+                id,
                 name: row.get(1)?,
                 path: row.get(2)?,
                 size_on_disk: row.get(3)?,
@@ -149,6 +155,7 @@ pub fn get_cached_games_filtered(
                         })
                     })
                     .transpose()?,
+                provider,
             })
         })
         .map_err(|e| format!("Query failed: {}", e))?;

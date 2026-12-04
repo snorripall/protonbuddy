@@ -72,6 +72,11 @@ impl GamesView {
             if self.covers.contains_key(&game.id) {
                 continue;
             }
+            // Steam CDN covers only exist for numeric Steam app ids.
+            if game.steam_app_id().is_none() {
+                self.covers.insert(game.id.clone(), CoverState::Missing);
+                continue;
+            }
             self.covers.insert(game.id.clone(), CoverState::Loading);
 
             let appid = game.id.clone();
@@ -119,7 +124,14 @@ impl GamesView {
         let card_game = game.clone();
         let button_game = game.clone();
         let placeholder_name = name.clone();
-        let app_id = game.id.parse::<u32>().ok().filter(|id| *id != 0);
+        let steam_app_id = game.steam_app_id();
+        let provider_launch_id = (!game.is_steam_provider()).then(|| game.id.clone());
+        let can_launch = steam_app_id.is_some() || provider_launch_id.is_some();
+        let launch_tooltip = if game.is_steam_provider() {
+            format!("Launch {} in Steam", game.name)
+        } else {
+            format!("Launch {} via Proton (host)", game.name)
+        };
 
         let optimized = game
             .launch_options
@@ -160,6 +172,9 @@ impl GamesView {
             .cursor_pointer()
             .hover(|card| card.border_color(accent))
             .on_click(cx.listener(move |_, _, _, cx| {
+                if !card_game.is_steam_provider() {
+                    return;
+                }
                 cx.emit(OpenGameEdit {
                     game: card_game.clone(),
                 });
@@ -259,12 +274,28 @@ impl GamesView {
                                     .font_family(cx.theme().mono_font_family.clone())
                                     .with_variant(ButtonVariant::Primary)
                                     .text_color(cx.theme().primary_foreground)
-                                    .disabled(app_id.is_none())
-                                    .tooltip(format!("Launch {} in Steam", game.name))
+                                    .disabled(!can_launch)
+                                    .tooltip(launch_tooltip)
                                     .on_click(cx.listener(move |_, _, _, cx| {
                                         cx.stop_propagation();
-                                        if let Some(app_id) = app_id {
+                                        if let Some(app_id) = steam_app_id {
                                             cx.open_url(&format!("steam://rungameid/{app_id}"));
+                                        } else if let Some(game_id) = provider_launch_id.clone() {
+                                            cx.spawn(async move |_, cx| {
+                                                let result = cx
+                                                    .background_executor()
+                                                    .spawn(async move {
+                                                        protonbuddy_lib::providers::spawn(&game_id)
+                                                    })
+                                                    .await;
+                                                if let Err(error) = result {
+                                                    tracing::error!(
+                                                        %error,
+                                                        "Failed to launch provider game"
+                                                    );
+                                                }
+                                            })
+                                            .detach();
                                         }
                                     })),
                             )
@@ -272,8 +303,12 @@ impl GamesView {
                                 Button::new(SharedString::from(format!("edit-{}", game.id)))
                                     .icon(IconName::Settings2)
                                     .tooltip(format!("Configure {}", game.name))
+                                    .disabled(!button_game.is_steam_provider())
                                     .on_click(cx.listener(move |_, _, _, cx| {
                                         cx.stop_propagation();
+                                        if !button_game.is_steam_provider() {
+                                            return;
+                                        }
                                         cx.emit(OpenGameEdit {
                                             game: button_game.clone(),
                                         });
@@ -331,9 +366,21 @@ impl Render for GamesView {
 
         let subtitle = match &state {
             LoadState::Loaded(games) => {
-                format!("Found {} games from Steam libraries.", games.len())
+                let external = games
+                    .iter()
+                    .filter(|game| !game.is_steam_provider())
+                    .count();
+                if external == 0 {
+                    format!("Found {} games from Steam libraries.", games.len())
+                } else {
+                    format!(
+                        "Found {} games ({} from non-Steam providers).",
+                        games.len(),
+                        external
+                    )
+                }
             }
-            _ => "List of all games the app has found from Steam libraries.".to_string(),
+            _ => "List of games from Steam libraries and other providers.".to_string(),
         };
 
         let content = match &state {

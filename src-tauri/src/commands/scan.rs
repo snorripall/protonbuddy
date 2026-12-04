@@ -1,5 +1,5 @@
 //! Shared scan command entry points.
-use crate::{models::Game, performance, steam};
+use crate::{library, models::Game, performance, steam};
 
 pub fn cli_scan_games() -> Result<Vec<Game>, String> {
     cli_scan_games_with_cache(false)
@@ -8,16 +8,7 @@ pub fn cli_scan_games() -> Result<Vec<Game>, String> {
 /// Scan for games without using cache - always returns fresh data
 /// Used by CLI to show current game list
 pub fn cli_scan_games_fresh() -> Result<Vec<Game>, String> {
-    let games = match steam::context::SteamContext::current().map_err(|e| e.to_string())? {
-        Some(context) => context
-            .scan(None)
-            .map_err(|e| format!("Failed to gather game info: {e}"))?
-            .games
-            .into_iter()
-            .map(|installed| installed.game)
-            .collect(),
-        None => Vec::new(),
-    };
+    let games = library::scan_all_games()?;
 
     // Update cache in background for GUI
     let games_for_cache = games.clone();
@@ -36,16 +27,7 @@ pub fn cli_scan_games_with_cache(force_refresh: bool) -> Result<Vec<Game>, Strin
     // Always do a fresh scan to get filtered results
     // Cache is updated in background for other components that might need it
     let _ = force_refresh;
-    let games = match steam::context::SteamContext::current().map_err(|e| e.to_string())? {
-        Some(context) => context
-            .scan(None)
-            .map_err(|e| format!("Failed to gather game info: {e}"))?
-            .games
-            .into_iter()
-            .map(|installed| installed.game)
-            .collect(),
-        None => Vec::new(),
-    };
+    let games = library::scan_all_games()?;
 
     // Update cache in background for other operations
     let games_for_cache = games.clone();

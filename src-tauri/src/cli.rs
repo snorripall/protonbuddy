@@ -43,6 +43,12 @@ enum Commands {
     Optimize {
         game_id: String,
     },
+    /// Launch a game by id (`steam appid` or `battlenet:uid`).
+    Launch {
+        game_id: String,
+        #[arg(long, help = "Print the host launch plan without starting the game")]
+        dry_run: bool,
+    },
     ListLaunchOptions,
     LogTest,
 }
@@ -75,21 +81,22 @@ fn print_game_table(games: &[Game]) {
         return;
     }
     println!(
-        "{:<10} {:<35} {:<35} {:>12} {:>10} {:<30} DLSS",
-        "ID", "Name", "Path", "Size", "Playtime", "Launch Options"
+        "{:<16} {:<10} {:<32} {:<32} {:>10} {:>10} {:<24} DLSS",
+        "ID", "Provider", "Name", "Path", "Size", "Playtime", "Launch Options"
     );
     println!(
-        "{:-<10} {:-<35} {:-<35} {:-<12} {:-<10} {:-<30}",
-        "", "", "", "", "", ""
+        "{:-<16} {:-<10} {:-<32} {:-<32} {:-<10} {:-<10} {:-<24}",
+        "", "", "", "", "", "", ""
     );
     for game in games {
-        let name = truncate(&game.name, 35);
-        let path = truncate(&game.path, 35);
+        let name = truncate(&game.name, 32);
+        let path = truncate(&game.path, 32);
         let opts = game.launch_options.as_deref().unwrap_or("N/A").to_string();
-        let opts_trunc = truncate(&opts, 30);
+        let opts_trunc = truncate(&opts, 24);
         println!(
-            "{:<10} {:<35} {:<35} {:>12} {:>10} {:<30} {}",
-            &game.id,
+            "{:<16} {:<10} {:<32} {:<32} {:>10} {:>10} {:<24} {}",
+            truncate(&game.id, 16),
+            truncate(game.provider_id(), 10),
             name,
             path,
             human_size(game.size_on_disk),
@@ -201,6 +208,26 @@ fn run_cli(cli: Cli) -> anyhow::Result<()> {
             let result =
                 protonbuddy_lib::cli_optimize_game(&game_id).map_err(|e| anyhow::anyhow!(e))?;
             println!("{}", result);
+        }
+        Commands::Launch { game_id, dry_run } => {
+            if game_id.contains(':') {
+                let plan = protonbuddy_lib::providers::launch(&game_id, dry_run)
+                    .map_err(|e| anyhow::anyhow!(e))?;
+                if dry_run {
+                    println!("cwd: {}", plan.cwd.display());
+                    println!("exe: {}", plan.exe.display());
+                    for (key, value) in &plan.env {
+                        println!("{key}={value}");
+                    }
+                    println!("{}", plan.command_line());
+                } else {
+                    println!("Launched {}", plan.display_name);
+                }
+            } else {
+                anyhow::bail!(
+                    "Steam titles launch via the Steam client (steam://rungameid/{game_id}). Use a provider id such as battlenet:wowf for host Proton launch."
+                );
+            }
         }
         Commands::ListLaunchOptions => {
             let steam_path = protonbuddy_lib::steam::detect_steam_path();
