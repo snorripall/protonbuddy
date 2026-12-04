@@ -160,6 +160,8 @@ fn library_filter_hides_proton_runtimes_and_godot_by_name() {
     assert!(include_in_games_library("Balatro", Some("game")));
     assert!(include_in_games_library("Balatro", None));
     assert!(!include_in_games_library("Balatro", Some("tool")));
+    // Trust Steam when it types a similarly named title as a real game.
+    assert!(include_in_games_library("Proton Ball", Some("game")));
 }
 
 #[test]

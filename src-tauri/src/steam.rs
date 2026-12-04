@@ -75,12 +75,27 @@ pub fn is_game_type(app_type: &str) -> bool {
     matches!(app_type.to_lowercase().as_str(), "game" | "demo" | "beta")
 }
 
-/// Steam tooling / runtimes that should not appear as launchable library games.
-/// Used when `appinfo.vdf` is missing a type, fails to parse, or mistypes an entry.
+/// Exact titles that clutter a games library even when Steam marks them as `game`.
+fn is_library_denylist_title(name: &str) -> bool {
+    matches!(
+        name.trim().to_lowercase().as_str(),
+        "godot engine"
+            | "blender"
+            | "steamworks example"
+            | "spacewar"
+            | "steam controller configurator"
+    )
+}
+
+/// Prefix heuristics for Steam tooling / runtimes when `appinfo.vdf` has no type.
+/// Not applied when Steam explicitly types the app as a game/demo/beta.
 pub fn looks_like_steam_tool(name: &str) -> bool {
     let name = name.trim().to_lowercase();
     if name.is_empty() {
         return false;
+    }
+    if is_library_denylist_title(&name) {
+        return true;
     }
     const PREFIXES: &[&str] = &[
         "proton ",
@@ -90,32 +105,21 @@ pub fn looks_like_steam_tool(name: &str) -> bool {
         "steam runtime",
         "steamvr",
     ];
-    if PREFIXES.iter().any(|prefix| name.starts_with(prefix)) {
-        return true;
-    }
-    // Exact titles Steam sometimes marks as "game" but that clutter a games library.
-    matches!(
-        name.as_str(),
-        "godot engine"
-            | "blender"
-            | "steamworks example"
-            | "spacewar"
-            | "steam controller configurator"
-    )
+    PREFIXES.iter().any(|prefix| name.starts_with(prefix))
 }
 
 /// Whether an installed Steam app should appear in the Games library.
 ///
-/// Prefer `appinfo.vdf` types when present; always apply name heuristics so Proton
-/// builds and Linux runtimes stay hidden even when type lookup fails open.
+/// Trust `appinfo.vdf` types when present (so a real game titled like "Proton …"
+/// is kept). When types are missing, fall back to name heuristics for tooling.
+/// A small exact denylist still hides known clutter even if typed as `game`.
 pub fn include_in_games_library(name: &str, app_type: Option<&str>) -> bool {
-    if looks_like_steam_tool(name) {
+    if is_library_denylist_title(name) {
         return false;
     }
     match app_type {
         Some(kind) => is_game_type(kind),
-        // Unknown type: keep the title unless the name looks like Steam tooling.
-        None => true,
+        None => !looks_like_steam_tool(name),
     }
 }
 

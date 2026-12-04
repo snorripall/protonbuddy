@@ -63,22 +63,52 @@ fn steam_librarycache_roots() -> Vec<PathBuf> {
     roots
 }
 
+const LIBRARYCACHE_BASENAMES: &[&str] = &[
+    "library_hero.jpg",
+    "library_hero_2x.jpg",
+    "header.jpg",
+    "library_600x900.jpg",
+];
+
+fn first_usable_cover_in_dir(dir: &std::path::Path) -> Option<PathBuf> {
+    for basename in LIBRARYCACHE_BASENAMES {
+        let path = dir.join(basename);
+        if is_usable_image(&path) {
+            return Some(path);
+        }
+    }
+    None
+}
+
 /// Prefer Steam's already-downloaded capsule/hero art when present locally.
+///
+/// Layouts vary by Steam version:
+/// - flat: `{appid}_library_hero.jpg`
+/// - nested: `{appid}/library_hero.jpg`
+/// - hashed: `{appid}/{hash}/library_hero.jpg`
 fn find_librarycache_cover(appid: &str) -> Option<PathBuf> {
-    let file_names = [
-        format!("{appid}_library_hero.jpg"),
-        format!("{appid}_library_hero_2x.jpg"),
-        format!("{appid}_header.jpg"),
-        format!("{appid}_library_600x900.jpg"),
-        format!("{appid}/library_hero.jpg"),
-        format!("{appid}/header.jpg"),
-        format!("{appid}/library_600x900.jpg"),
-    ];
     for root in steam_librarycache_roots() {
-        for name in &file_names {
-            let path = root.join(name);
-            if is_usable_image(&path) {
-                return Some(path);
+        for basename in LIBRARYCACHE_BASENAMES {
+            let flat = root.join(format!("{appid}_{basename}"));
+            if is_usable_image(&flat) {
+                return Some(flat);
+            }
+        }
+
+        let app_dir = root.join(appid);
+        if let Some(path) = first_usable_cover_in_dir(&app_dir) {
+            return Some(path);
+        }
+
+        let Ok(entries) = std::fs::read_dir(&app_dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir()
+                && let Some(cover) = first_usable_cover_in_dir(&path)
+            {
+                return Some(cover);
             }
         }
     }
