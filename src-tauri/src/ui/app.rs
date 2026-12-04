@@ -141,16 +141,25 @@ impl Render for AppView {
             Route::Settings => self.render_settings_placeholder(cx).into_any_element(),
         };
 
+        // Keep content and dialog layers as siblings under a relative root.
+        // Rendering the dialog layer as a flex-row sibling let confirm overlays
+        // (telemetry/crash consent) sit beside the library and still occlude
+        // clicks while looking like an idle Games view.
         div()
             .size_full()
+            .relative()
             .bg(cx.theme().background)
             .text_color(cx.theme().foreground)
             .font_family(cx.theme().font_family.clone())
             .text_sm()
-            .flex()
-            .flex_row()
-            .child(self.render_nav(cx))
-            .child(active_view)
+            .child(
+                div()
+                    .size_full()
+                    .flex()
+                    .flex_row()
+                    .child(self.render_nav(cx))
+                    .child(active_view),
+            )
             .children(Root::render_dialog_layer(_window, cx))
     }
 }

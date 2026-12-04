@@ -34,7 +34,21 @@ pub fn get_app_types(
         return Ok(HashMap::new());
     }
 
-    let appinfo_data = open_appinfo_vdf(&appinfo_path, Some(false));
+    // `new_vdf_parser::open_appinfo_vdf` panics on unknown magic / corrupt sections.
+    // Catch that so a Steam format bump cannot abort the whole library scan.
+    let appinfo_path_buf = appinfo_path.to_path_buf();
+    let appinfo_data = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        open_appinfo_vdf(&appinfo_path_buf, Some(false))
+    })) {
+        Ok(data) => data,
+        Err(_) => {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "Failed to parse Steam appinfo.vdf",
+            )
+            .into());
+        }
+    };
     let mut app_types = HashMap::new();
 
     if let Some(entries) = appinfo_data.get("entries").and_then(|v| v.as_array()) {
@@ -59,6 +73,50 @@ pub fn get_app_types(
 /// Non-game types: "tool", "dlc", "software", "video", "hardware"
 pub fn is_game_type(app_type: &str) -> bool {
     matches!(app_type.to_lowercase().as_str(), "game" | "demo" | "beta")
+}
+
+/// Steam tooling / runtimes that should not appear as launchable library games.
+/// Used when `appinfo.vdf` is missing a type, fails to parse, or mistypes an entry.
+pub fn looks_like_steam_tool(name: &str) -> bool {
+    let name = name.trim().to_lowercase();
+    if name.is_empty() {
+        return false;
+    }
+    const PREFIXES: &[&str] = &[
+        "proton ",
+        "proton-",
+        "steam linux runtime",
+        "steamworks common redistributables",
+        "steam runtime",
+        "steamvr",
+    ];
+    if PREFIXES.iter().any(|prefix| name.starts_with(prefix)) {
+        return true;
+    }
+    // Exact titles Steam sometimes marks as "game" but that clutter a games library.
+    matches!(
+        name.as_str(),
+        "godot engine"
+            | "blender"
+            | "steamworks example"
+            | "spacewar"
+            | "steam controller configurator"
+    )
+}
+
+/// Whether an installed Steam app should appear in the Games library.
+///
+/// Prefer `appinfo.vdf` types when present; always apply name heuristics so Proton
+/// builds and Linux runtimes stay hidden even when type lookup fails open.
+pub fn include_in_games_library(name: &str, app_type: Option<&str>) -> bool {
+    if looks_like_steam_tool(name) {
+        return false;
+    }
+    match app_type {
+        Some(kind) => is_game_type(kind),
+        // Unknown type: keep the title unless the name looks like Steam tooling.
+        None => true,
+    }
 }
 
 pub fn parse_app_manifest(path: &Path) -> Result<Game, Box<dyn std::error::Error>> {

@@ -31,23 +31,111 @@ fn covers_dir() -> Option<PathBuf> {
     dirs::data_dir().map(|dir| dir.join("protonbuddy").join("covers"))
 }
 
-/// Blocking cover download; must run on the background executor.
-/// Returns the on-disk path on success, None on 404/network/IO failure.
+/// Reject empty/HTML error bodies that would otherwise poison the cover cache.
+fn is_usable_image(path: &std::path::Path) -> bool {
+    std::fs::metadata(path)
+        .ok()
+        .is_some_and(|meta| meta.is_file() && meta.len() >= 1024)
+}
+
+fn steam_librarycache_roots() -> Vec<PathBuf> {
+    let mut roots = Vec::new();
+    if let Ok(Some(context)) = protonbuddy_lib::steam::context::SteamContext::current() {
+        roots.push(
+            context
+                .installation
+                .root()
+                .join("appcache")
+                .join("librarycache"),
+        );
+    }
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    let data_home = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from);
+    for candidate in protonbuddy_lib::steam::context::candidate_paths(
+        home.as_deref(),
+        data_home.as_deref(),
+    ) {
+        let cache = candidate.join("appcache").join("librarycache");
+        if !roots.iter().any(|existing| existing == &cache) {
+            roots.push(cache);
+        }
+    }
+    roots
+}
+
+/// Prefer Steam's already-downloaded capsule/hero art when present locally.
+fn find_librarycache_cover(appid: &str) -> Option<PathBuf> {
+    let file_names = [
+        format!("{appid}_library_hero.jpg"),
+        format!("{appid}_library_hero_2x.jpg"),
+        format!("{appid}_header.jpg"),
+        format!("{appid}_library_600x900.jpg"),
+        format!("{appid}/library_hero.jpg"),
+        format!("{appid}/header.jpg"),
+        format!("{appid}/library_600x900.jpg"),
+    ];
+    for root in steam_librarycache_roots() {
+        for name in &file_names {
+            let path = root.join(name);
+            if is_usable_image(&path) {
+                return Some(path);
+            }
+        }
+    }
+    None
+}
+
+fn cover_cdn_urls(appid: &str) -> [String; 6] {
+    [
+        format!("https://cdn.akamai.steamstatic.com/steam/apps/{appid}/library_hero.jpg"),
+        format!("https://steamcdn-a.akamaihd.net/steam/apps/{appid}/library_hero.jpg"),
+        format!("https://cdn.akamai.steamstatic.com/steam/apps/{appid}/header.jpg"),
+        format!("https://steamcdn-a.akamaihd.net/steam/apps/{appid}/header.jpg"),
+        format!("https://cdn.akamai.steamstatic.com/steam/apps/{appid}/library_600x900.jpg"),
+        format!("https://steamcdn-a.akamaihd.net/steam/apps/{appid}/library_600x900.jpg"),
+    ]
+}
+
+/// Blocking cover resolve; must run on the background executor.
+/// Prefers local Steam librarycache, then Steam CDN fallbacks. Returns None on failure.
 fn fetch_cover(appid: &str) -> Option<PathBuf> {
     let dir = covers_dir()?;
     let path = dir.join(format!("{appid}.jpg"));
-    if path.exists() {
+    if is_usable_image(&path) {
         return Some(path);
     }
-    std::fs::create_dir_all(&dir).ok()?;
-    let url = format!("https://steamcdn-a.akamaihd.net/steam/apps/{appid}/library_hero.jpg");
-    let response = attohttpc::get(url).send().ok()?;
-    if !response.is_success() {
-        return None;
+    // Drop poisoned zero-byte / HTML error caches so a later fetch can succeed.
+    if path.exists() {
+        let _ = std::fs::remove_file(&path);
     }
-    let bytes = response.bytes().ok()?;
-    std::fs::write(&path, bytes).ok()?;
-    Some(path)
+    std::fs::create_dir_all(&dir).ok()?;
+
+    if let Some(local) = find_librarycache_cover(appid)
+        && std::fs::copy(&local, &path).is_ok()
+        && is_usable_image(&path)
+    {
+        return Some(path);
+    }
+
+    for url in cover_cdn_urls(appid) {
+        let Ok(response) = attohttpc::get(&url).send() else {
+            continue;
+        };
+        if !response.is_success() {
+            continue;
+        }
+        let Ok(bytes) = response.bytes() else {
+            continue;
+        };
+        if bytes.len() < 1024 {
+            continue;
+        }
+        if std::fs::write(&path, &bytes).is_ok() && is_usable_image(&path) {
+            return Some(path);
+        }
+    }
+    let _ = std::fs::remove_file(&path);
+    None
 }
 
 pub struct GamesView {

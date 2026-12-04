@@ -149,6 +149,52 @@ fn test_macos_support() {
 }
 
 #[test]
+fn library_filter_hides_proton_runtimes_and_godot_by_name() {
+    assert!(looks_like_steam_tool("Proton 11.0"));
+    assert!(looks_like_steam_tool("Steam Linux Runtime 3.0 (sniper)"));
+    assert!(looks_like_steam_tool("Godot Engine"));
+    assert!(!looks_like_steam_tool("Balatro"));
+    assert!(!include_in_games_library("Proton 11.0", Some("tool")));
+    assert!(!include_in_games_library("Proton 11.0", None));
+    assert!(!include_in_games_library("Godot Engine", Some("game")));
+    assert!(include_in_games_library("Balatro", Some("game")));
+    assert!(include_in_games_library("Balatro", None));
+    assert!(!include_in_games_library("Balatro", Some("tool")));
+}
+
+#[test]
+fn scan_excludes_proton_runtime_even_without_appinfo_types() {
+    // Given manifests for a real game plus Proton/runtime tooling and no appinfo.vdf.
+    let temp = TempDir::new().unwrap();
+    let steam = root(temp.path());
+    fs::write(
+        steam.join("steamapps/appmanifest_2379780.acf"),
+        r#""AppState" { "appid" "2379780" "name" "Balatro" "installdir" "Balatro" }"#,
+    )
+    .unwrap();
+    fs::write(
+        steam.join("steamapps/appmanifest_2805730.acf"),
+        r#""AppState" { "appid" "2805730" "name" "Proton 11.0" "installdir" "Proton 11.0" }"#,
+    )
+    .unwrap();
+    fs::write(
+        steam.join("steamapps/appmanifest_1628350.acf"),
+        r#""AppState" { "appid" "1628350" "name" "Steam Linux Runtime 3.0 (sniper)" "installdir" "SteamLinuxRuntime_sniper" }"#,
+    )
+    .unwrap();
+    fs::write(
+        steam.join("steamapps/appmanifest_404790.acf"),
+        r#""AppState" { "appid" "404790" "name" "Godot Engine" "installdir" "Godot" }"#,
+    )
+    .unwrap();
+    // When the library is scanned without app type metadata.
+    let games = gather_game_info(&steam).unwrap();
+    // Then only the playable game remains.
+    assert_eq!(games.len(), 1);
+    assert_eq!(games[0].name, "Balatro");
+}
+
+#[test]
 fn rejects_truncated_manifests_instead_of_extracting_regex_fields() {
     // Given a truncated manifest whose required quoted fields still exist.
     let temp = TempDir::new().unwrap();
