@@ -47,6 +47,9 @@ pub struct AppSettings {
     pub selected_steam_root: Option<PathBuf>,
     #[serde(default)]
     pub prefix_overrides: Vec<PrefixOverride>,
+    /// Optional Battle.net Proton compatdata root (contains `pfx/`).
+    #[serde(default)]
+    pub battlenet_compat_data: Option<PathBuf>,
     // Retained, opaque compatibility data. It never participates in behavior.
     #[serde(flatten)]
     pub retained: BTreeMap<String, serde_json::Value>,
@@ -65,6 +68,7 @@ impl Default for AppSettings {
             telemetry_endpoint: default_telemetry_endpoint(),
             selected_steam_root: None,
             prefix_overrides: Vec::new(),
+            battlenet_compat_data: None,
             retained: BTreeMap::new(),
         }
     }

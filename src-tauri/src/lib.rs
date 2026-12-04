@@ -12,11 +12,13 @@ pub mod fsr;
 pub mod hardware;
 #[cfg(feature = "telemetry")]
 pub mod identity;
+pub mod library;
 pub mod logging;
 pub mod models;
 pub mod optimization;
 pub mod params;
 pub mod performance;
+pub mod providers;
 pub mod settings;
 pub mod steam;
 pub mod system;

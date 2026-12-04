@@ -20,6 +20,13 @@ pub(super) fn validate_changes(
             return Err(SettingsError::InvalidSelectedRoot);
         }
     }
+    if let Some(compat) = &settings.battlenet_compat_data {
+        let unchanged =
+            previous.is_some_and(|saved| saved.battlenet_compat_data.as_ref() == Some(compat));
+        if !absolute_path(compat) || (!unchanged && !compat.join("pfx").is_dir()) {
+            return Err(SettingsError::InvalidOverride);
+        }
+    }
     for (index, entry) in settings.prefix_overrides.iter().enumerate() {
         if !absolute_path(entry.installation.root())
             || !absolute_path(&entry.library_root)

@@ -3,9 +3,14 @@ mod resolve;
 pub(crate) use resolve::declared_prefix;
 mod tools;
 mod vdf;
-use super::context::{AccountId, LibraryId};
+use super::context::{AccountId, LibraryId, SteamContext};
 use serde::Serialize;
 use std::path::PathBuf;
+
+/// Resolve the CompatToolMapping Proton tool for a Steam / non-Steam app id.
+pub fn selected_tool_for_app(context: &SteamContext, app_id: &str) -> SelectedTool {
+    tools::selected_tool(context, app_id)
+}
 
 pub struct PrefixRequest<'a> {
     pub library: &'a LibraryId,
