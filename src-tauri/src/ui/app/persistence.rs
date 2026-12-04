@@ -26,8 +26,13 @@ impl AppView {
                             window,
                             cx,
                         );
-                        view.prompt_telemetry_consent(window, cx);
-                        view.prompt_crash_report(window, cx);
+                        // Telemetry consent chains into crash prompt on dismiss.
+                        // Only open crash immediately when telemetry is already decided.
+                        if view.settings.should_prompt_consent() {
+                            view.prompt_telemetry_consent(window, cx);
+                        } else {
+                            view.prompt_crash_report(window, cx);
+                        }
                     }
                     Err(error) => {
                         tracing::warn!(%error, "Native settings load failed; editing disabled");

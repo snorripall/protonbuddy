@@ -1,5 +1,7 @@
 //! Fresh library scans and the legacy explicit-config adapter.
-use super::{context, get_app_types, is_game_type, parse_app_manifest, parse_game_metadata};
+use super::{
+    context, get_app_types, include_in_games_library, parse_app_manifest, parse_game_metadata,
+};
 use crate::models::Game;
 use std::{collections::HashMap, fs, path::Path};
 
@@ -84,9 +86,7 @@ impl context::SteamContext {
                         continue;
                     }
                 };
-                if app_types
-                    .get(&game.id)
-                    .is_some_and(|kind| !is_game_type(kind))
+                if !include_in_games_library(&game.name, app_types.get(&game.id).map(String::as_str))
                 {
                     continue;
                 }

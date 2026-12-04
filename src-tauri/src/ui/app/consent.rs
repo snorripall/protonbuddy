@@ -39,17 +39,20 @@ impl AppView {
                         )
                         .confirm()
                         .keyboard(false)
-                        .on_ok(move |_, _, cx| {
+                        .on_ok(move |_, window, cx| {
                             view_ok
                                 .update(cx, |this, cx| {
                                     this.set_telemetry_consent(true, cx);
+                                    // Chain after telemetry so two confirm overlays never stack.
+                                    this.prompt_crash_report(window, cx);
                                 })
                                 .is_ok()
                         })
-                        .on_cancel(move |_, _, cx| {
+                        .on_cancel(move |_, window, cx| {
                             view_cancel
                                 .update(cx, |this, cx| {
                                     this.set_telemetry_consent(false, cx);
+                                    this.prompt_crash_report(window, cx);
                                 })
                                 .is_ok()
                         })
