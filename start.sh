@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-cd -- "$(dirname -- "${BASH_SOURCE[0]}")/src-tauri"
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/app"
 
 # Keep GPU acceleration without the NVIDIA/Wayland presentation freeze.
 # Set PROTONBUDDY_USE_WAYLAND=1 to explicitly use native Wayland instead.

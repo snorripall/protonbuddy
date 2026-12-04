@@ -114,7 +114,7 @@ fn parse_launch_options_skips_presets_keeps_custom() {
 
 #[test]
 fn parse_launch_options_without_command_placeholder() {
-    // Mirrors the Vue early return: only toggles are recovered.
+    // Without %command%, only toggles are recovered.
     let (t, env_vars, wrappers, args) = parse_launch_options("PROTON_NO_ESYNC=1");
     assert!(t.disable_esync);
     assert!(env_vars.is_empty());

@@ -19,7 +19,6 @@ pub struct PrefixOverride {
 }
 
 /// Application settings persisted as JSON in the user's data directory.
-/// Mirrors the options previously stored in webview localStorage.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct AppSettings {
     #[serde(default)]

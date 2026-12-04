@@ -25,7 +25,7 @@ Do **not** use this skill for routine commits, CI debugging, or draft packaging 
 1. Confirm you are on the intended release branch (normally `main`, up to date with `origin/main`).
 2. `git status` must be clean except for the release files you are about to change (Cargo version bump and, if used, `docs/releases/<VERSION>.md`). If unrelated dirty files exist, stop and ask.
 3. Fetch tags: `git fetch origin --tags`.
-4. Read the current version from `src-tauri/Cargo.toml` (`[package].version`) and the latest `v*` tag (`git tag -l 'v*' --sort=-v:refname | head -1`).
+4. Read the current version from `app/Cargo.toml` (`[package].version`) and the latest `v*` tag (`git tag -l 'v*' --sort=-v:refname | head -1`).
 5. Confirm the tag-only workflow exists at `.github/workflows/release-linux.yml` (triggers on `push.tags: ["v*"]` only).
 
 ## Choose the next version
@@ -45,8 +45,8 @@ Ask the user which bump they want unless they already said so:
 
 ## Bump Cargo.toml and Cargo.lock
 
-1. Set `version = "..."` under `[package]` in `src-tauri/Cargo.toml` to the chosen version.
-2. Update the matching `protonbuddy` package entry in `src-tauri/Cargo.lock` (the `[[package]]` block with `name = "protonbuddy"`) to the same version. Prefer editing that entry directly or regenerating via Cargo in `src-tauri/` if you already use Cargo for other release checks—do not leave Cargo.toml and Cargo.lock disagreeing.
+1. Set `version = "..."` under `[package]` in `app/Cargo.toml` to the chosen version.
+2. Update the matching `protonbuddy` package entry in `app/Cargo.lock` (the `[[package]]` block with `name = "protonbuddy"`) to the same version. Prefer editing that entry directly or regenerating via Cargo in `app/` if you already use Cargo for other release checks—do not leave Cargo.toml and Cargo.lock disagreeing.
 3. Do **not** change unrelated dependency versions.
 
 ## Commit
@@ -54,7 +54,7 @@ Ask the user which bump they want unless they already said so:
 Stage and commit every file that must appear on the tagged commit:
 
 ```bash
-git add src-tauri/Cargo.toml src-tauri/Cargo.lock
+git add app/Cargo.toml app/Cargo.lock
 # If curated notes are part of this release, they MUST be committed too:
 # git add "docs/releases/${VERSION}.md"
 git commit -m "Release ProtonBuddy ${VERSION}"
@@ -73,7 +73,7 @@ Read the Cargo version into `V`, verify it is non-empty, then tag and push:
 ```bash
 V="$(python3 - <<'PY'
 import tomllib, pathlib, sys
-v = tomllib.loads(pathlib.Path("src-tauri/Cargo.toml").read_text())["package"]["version"]
+v = tomllib.loads(pathlib.Path("app/Cargo.toml").read_text())["package"]["version"]
 if not v:
     sys.exit("Cargo.toml package.version is empty")
 print(v)
