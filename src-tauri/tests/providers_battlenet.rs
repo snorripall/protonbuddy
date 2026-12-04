@@ -10,7 +10,7 @@ fn fixture_product_db_lists_wowf_and_retail() {
         .iter()
         .find(|install| install.uid == "wowf")
         .expect("wowf install");
-    assert_eq!(wowf.install_path, "Z:/games/World of Warcraft");
+    assert_eq!(wowf.install_path, "Z:/pb_fx/World of Warcraft");
     assert_eq!(wowf.flavor.as_deref(), Some("_forever_"));
     assert!(product_meta("wowf").is_some());
     assert!(product_meta("bna").is_none());
@@ -23,8 +23,8 @@ fn dosdevices_z_maps_to_linux_root() {
     let dos = pfx.join("dosdevices");
     fs::create_dir_all(&dos).unwrap();
     std::os::unix::fs::symlink("/", dos.join("z:")).unwrap();
-    let resolved = resolve_windows_path(&pfx, r"Z:\games\World of Warcraft").unwrap();
-    assert_eq!(resolved, PathBuf::from("/games/World of Warcraft"));
+    let resolved = resolve_windows_path(&pfx, r"Z:\pb_fx\World of Warcraft").unwrap();
+    assert_eq!(resolved, PathBuf::from("/pb_fx/World of Warcraft"));
 }
 
 #[test]
@@ -35,8 +35,8 @@ fn provider_game_ids_are_stable() {
         id: "battlenet:wowf".into(),
         provider: "battlenet".into(),
         name: meta.display_name.into(),
-        install_path: PathBuf::from("/games/World of Warcraft"),
-        exe_path: PathBuf::from("/games/World of Warcraft/_forever_/Wow.exe"),
+        install_path: PathBuf::from("/tmp/fixtures/battlenet/World of Warcraft"),
+        exe_path: PathBuf::from("/tmp/fixtures/battlenet/World of Warcraft/_forever_/Wow.exe"),
         uid: "wowf".into(),
         prefix_steam_app_id: Some("4242424242".into()),
         compat_data: PathBuf::from("/tmp/fixtures/compat"),

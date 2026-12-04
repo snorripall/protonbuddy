@@ -422,8 +422,11 @@ mod tests {
 
     #[test]
     fn redact_userdata_without_home_still_drops_account_segment() {
-        let redacted = redact_text("/mnt/Steam/userdata/99887766/localconfig.vdf");
-        assert_eq!(redacted, "/mnt/Steam/userdata/<redacted>/localconfig.vdf");
+        let redacted = redact_text("/tmp/fixtures/steam/userdata/99887766/localconfig.vdf");
+        assert_eq!(
+            redacted,
+            "/tmp/fixtures/steam/userdata/<redacted>/localconfig.vdf"
+        );
         assert!(!redacted.contains("99887766"));
     }
 

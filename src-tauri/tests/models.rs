@@ -66,7 +66,7 @@ fn test_serialize_install_config_store() {
 #[test]
 fn legacy_game_json_has_unscanned_dlss() {
     // Given game metadata serialized before DLSS detection existed.
-    let json = r#"{"id":"12345","name":"Example","path":"/games/Example"}"#;
+    let json = r#"{"id":"12345","name":"Example","path":"/tmp/fixtures/example-game"}"#;
 
     // When it is loaded by the current model.
     let game: protonbuddy_lib::models::Game = serde_json::from_str(json).unwrap();

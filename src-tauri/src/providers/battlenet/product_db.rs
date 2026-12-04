@@ -270,7 +270,7 @@ mod tests {
         let bytes = fs::read("tests/fixtures/battlenet/product.db").expect("fixture");
         let installs = parse_product_db(&bytes).expect("parse");
         let wowf = installs.iter().find(|p| p.uid == "wowf").expect("wowf");
-        assert_eq!(wowf.install_path, "Z:/games/World of Warcraft");
+        assert_eq!(wowf.install_path, "Z:/pb_fx/World of Warcraft");
         assert_eq!(wowf.flavor.as_deref(), Some("_forever_"));
         assert!(installs.iter().any(|p| p.uid == "wow"));
         assert!(installs.iter().any(|p| p.uid == "bna"));
@@ -283,7 +283,7 @@ mod tests {
         let dos = pfx.join("dosdevices");
         fs::create_dir_all(&dos).unwrap();
         std::os::unix::fs::symlink("/", dos.join("z:")).unwrap();
-        let resolved = resolve_windows_path(&pfx, "Z:/games/World of Warcraft").expect("resolve");
-        assert_eq!(resolved, PathBuf::from("/games/World of Warcraft"));
+        let resolved = resolve_windows_path(&pfx, "Z:/pb_fx/World of Warcraft").expect("resolve");
+        assert_eq!(resolved, PathBuf::from("/pb_fx/World of Warcraft"));
     }
 }

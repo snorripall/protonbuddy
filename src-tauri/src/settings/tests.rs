@@ -6,10 +6,7 @@ fn test_default_settings() {
     let defaults = AppSettings::default();
     assert!(!defaults.dark_mode);
     assert!(defaults.scan_on_startup);
-    assert_eq!(
-        defaults.proton_prefix,
-        "/opt/homebrew/share/steam/compatibilitytools.d/Proton-9.0/"
-    );
+    assert_eq!(defaults.proton_prefix, "");
     assert_eq!(defaults.update_interval_mins, 24 * 60);
     assert_eq!(defaults.telemetry_consent, None);
     assert_eq!(defaults.crash_report_consent, None);
