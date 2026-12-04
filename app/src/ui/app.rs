@@ -125,7 +125,7 @@ impl AppView {
 }
 
 impl Render for AppView {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let active_view = match &self.route {
             Route::Games => self.games_view.clone().into_any_element(),
             Route::GameEdit(_) => match &self.game_edit_view {
@@ -141,10 +141,11 @@ impl Render for AppView {
             Route::Settings => self.render_settings_placeholder(cx).into_any_element(),
         };
 
-        // Keep content and dialog layers as siblings under a relative root.
-        // Rendering the dialog layer as a flex-row sibling let confirm overlays
-        // (telemetry/crash consent) sit beside the library and still occlude
-        // clicks while looking like an idle Games view.
+        // Host dialogs in an absolute full-window layer so GPUI hit-testing and
+        // gpui-component's anchored confirm (crash/telemetry) share a real
+        // containing block. A zero-size block sibling after `size_full` content
+        // still painted the modal via `anchored().snap_to_window()`, but clicks
+        // passed through to Launch/cards underneath.
         div()
             .size_full()
             .relative()
@@ -160,6 +161,15 @@ impl Render for AppView {
                     .child(self.render_nav(cx))
                     .child(active_view),
             )
-            .children(Root::render_dialog_layer(_window, cx))
+            .children(Root::render_dialog_layer(window, cx).map(|layer| {
+                div()
+                    .id("dialog-layer")
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .size_full()
+                    .occlude()
+                    .child(layer)
+            }))
     }
 }
