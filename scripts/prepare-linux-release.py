@@ -8,7 +8,7 @@ import sys
 import tomllib
 from pathlib import Path
 
-MANIFEST = Path("src-tauri/Cargo.toml")
+MANIFEST = Path("app/Cargo.toml")
 
 
 def git(*args, **kwargs):

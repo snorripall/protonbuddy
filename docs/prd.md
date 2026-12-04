@@ -1,7 +1,7 @@
 # ProtonBuddy Product Requirements Document
 
 ## Overview
-ProtonBuddy is a desktop application designed for Linux gamers to automatically configure optimal launch options and parameters for their games. Built using the Tauri framework, it combines a Rust backend for core business logic with a Vue.js frontend for the user interface.
+ProtonBuddy is a desktop application designed for Linux gamers to automatically configure optimal launch options and parameters for their games. It is a pure Rust GPUI app: core business logic and the native UI live in the same crate, with no webview.
 
 ## Core Features
 
@@ -22,9 +22,9 @@ ProtonBuddy is a desktop application designed for Linux gamers to automatically 
   - Improvements or regressions from launch parameter modifications
 
 ## Technical Architecture
-- **Backend**: Rust (Tauri) for system interactions, file parsing, and performance monitoring
-- **Frontend**: Vue.js for the user interface
-- **Current State**: Basic UI framework in place, ready for feature implementation
+- **Core library**: Rust modules for Steam integration, file parsing, optimization, and performance monitoring (`app/src/`)
+- **UI**: GPUI views and state entities in `app/src/ui/`
+- **CLI**: Standalone `protonbuddy-cli` binary sharing the core library
 
 ## User Benefits
 - Simplified game optimization without manual configuration

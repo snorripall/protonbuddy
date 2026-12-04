@@ -3,7 +3,7 @@ set -euo pipefail
 
 source /source/scripts/packaging-version.sh
 version=$(packaging_version /source)
-cd /source/src-tauri
+cd /source/app
 cargo build --locked --release --bin protonbuddy
 
 mkdir -p /build/appimage-tmp
