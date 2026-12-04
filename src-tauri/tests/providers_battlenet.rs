@@ -38,8 +38,8 @@ fn provider_game_ids_are_stable() {
         install_path: PathBuf::from("/games/World of Warcraft"),
         exe_path: PathBuf::from("/games/World of Warcraft/_forever_/Wow.exe"),
         uid: "wowf".into(),
-        prefix_steam_app_id: Some("2365795795".into()),
-        compat_data: PathBuf::from("/tmp/compat"),
+        prefix_steam_app_id: Some("4242424242".into()),
+        compat_data: PathBuf::from("/tmp/fixtures/compat"),
     }
     .into_game();
     assert_eq!(game.id, "battlenet:wowf");

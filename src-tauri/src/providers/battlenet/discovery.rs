@@ -186,17 +186,19 @@ mod tests {
     #[test]
     fn reads_battle_net_appid_from_shortcuts_blob() {
         // Minimal binary VDF fragment matching Steam's shortcuts layout.
+        // Paths are synthetic fixture placeholders — never real host install roots.
+        const FAKE_APPID: u32 = 4_242_424_242;
         let mut bytes = Vec::new();
         bytes.extend_from_slice(b"\x00shortcuts\x00");
         bytes.extend_from_slice(b"\x000\x00");
         bytes.extend_from_slice(b"\x02appid\x00");
-        bytes.extend_from_slice(&2365795795u32.to_le_bytes());
+        bytes.extend_from_slice(&FAKE_APPID.to_le_bytes());
         bytes.extend_from_slice(b"\x01AppName\x00Battle.net\x00");
         bytes.extend_from_slice(
-            b"\x01Exe\x00\"/mnt/games/games/Battle.net/Battle.net Launcher.exe\"\x00",
+            b"\x01Exe\x00\"/tmp/fixtures/battlenet/Battle.net/Battle.net Launcher.exe\"\x00",
         );
         bytes.extend_from_slice(b"\x08\x08");
         let ids = appids_for_battle_net_launcher(&bytes);
-        assert_eq!(ids, vec!["2365795795".to_string()]);
+        assert_eq!(ids, vec![FAKE_APPID.to_string()]);
     }
 }
