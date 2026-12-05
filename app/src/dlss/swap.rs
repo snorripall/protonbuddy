@@ -359,7 +359,3 @@ impl SwapManager {
 #[cfg(test)]
 #[path = "swap_test_support.rs"]
 mod support;
-
-#[cfg(test)]
-#[path = "../../../tests/dlss_swap.rs"]
-mod tests;

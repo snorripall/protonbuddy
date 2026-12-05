@@ -3,6 +3,7 @@ use clap::{Parser, Subcommand};
 use protonbuddy_lib::models::Game;
 use serde_json::Value;
 use serde_yaml;
+use std::ffi::OsString;
 use std::path::Path;
 
 #[derive(Parser)]
@@ -50,6 +51,26 @@ enum Commands {
         dry_run: bool,
     },
     ListLaunchOptions,
+    /// Install `~/.local/bin/protonbuddy` so Steam can use `protonbuddy %command%`.
+    InstallWrapper,
+    /// Expand a stored (or provided) recipe around a Steam command and exec it.
+    Wrap {
+        #[arg(long, help = "Print the expanded argv/env without exec")]
+        dry_run: bool,
+        #[arg(
+            long,
+            help = "Override the stored recipe for this invocation (testing)"
+        )]
+        recipe: Option<String>,
+        #[arg(
+            required = true,
+            num_args = 1..,
+            allow_hyphen_values = true,
+            trailing_var_arg = true,
+            help = "Steam command argv after %command% expansion"
+        )]
+        command: Vec<OsString>,
+    },
     LogTest,
 }
 
@@ -111,6 +132,16 @@ fn print_game_table(games: &[Game]) {
 }
 
 fn main() -> anyhow::Result<()> {
+    let args: Vec<OsString> = std::env::args_os().collect();
+    if protonbuddy_lib::launch_wrapper::should_act_as_steam_wrapper(&args) {
+        protonbuddy_lib::logging::init();
+        if let Err(err) = protonbuddy_lib::launch_wrapper::run_as_wrapper(&args[1..]) {
+            eprintln!("protonbuddy launch wrapper: {err}");
+            std::process::exit(1);
+        }
+        std::process::exit(1);
+    }
+
     protonbuddy_lib::logging::init();
     let cli = Cli::parse();
     run_cli(cli)
@@ -269,6 +300,73 @@ fn run_cli(cli: Cli) -> anyhow::Result<()> {
                 for (app_id, options) in all_options {
                     println!("  {}: {}", app_id, options);
                 }
+            }
+        }
+        Commands::InstallWrapper => {
+            let shim = protonbuddy_lib::install_user_shim().map_err(|e| anyhow::anyhow!(e))?;
+            println!("Installed Steam launch wrapper shim at {}", shim.display());
+            println!(
+                "Steam Launch Options should be: {}",
+                protonbuddy_lib::STEAM_WRAPPER_LAUNCH_OPTIONS
+            );
+            if protonbuddy_lib::launch_wrapper::protonbuddy_resolvable_on_path() {
+                println!("`protonbuddy` is resolvable on PATH.");
+            } else {
+                println!(
+                    "Warning: `protonbuddy` is not on PATH yet. Add {} to PATH so Steam can find it.",
+                    shim.parent()
+                        .map(|p| p.display().to_string())
+                        .unwrap_or_else(|| "~/.local/bin".into())
+                );
+            }
+        }
+        Commands::Wrap {
+            dry_run,
+            recipe,
+            command,
+        } => {
+            let recipe_text = match recipe {
+                Some(text) => text,
+                None => {
+                    let app_id = std::env::var("SteamAppId")
+                        .ok()
+                        .filter(|id| !id.is_empty() && id != "0")
+                        .or_else(|| {
+                            std::env::var("SteamGameId")
+                                .ok()
+                                .filter(|id| !id.is_empty() && id != "0")
+                        });
+                    match app_id {
+                        Some(id) => protonbuddy_lib::launch_wrapper::load_stored_recipe(&id)
+                            .map_err(|e| anyhow::anyhow!(e))?
+                            .unwrap_or_else(|| "%command%".to_string()),
+                        None => "%command%".to_string(),
+                    }
+                }
+            };
+            let expanded = protonbuddy_lib::launch_wrapper::expand_recipe(&recipe_text, &command)
+                .map_err(|e| anyhow::anyhow!(e.to_string()))?;
+            if dry_run {
+                for (key, value) in &expanded.env {
+                    println!("{key}={value}");
+                }
+                print!("{}", Path::new(&expanded.program).display());
+                for arg in &expanded.args {
+                    print!(" {}", Path::new(arg).display());
+                }
+                println!();
+            } else {
+                use std::os::unix::process::CommandExt;
+                let mut cmd = std::process::Command::new(&expanded.program);
+                cmd.args(&expanded.args);
+                for (key, value) in &expanded.env {
+                    cmd.env(key, value);
+                }
+                let err = cmd.exec();
+                anyhow::bail!(
+                    "failed to exec {}: {err}",
+                    Path::new(&expanded.program).display()
+                );
             }
         }
         Commands::LogTest => {

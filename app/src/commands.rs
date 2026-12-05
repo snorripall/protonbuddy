@@ -1,3 +1,4 @@
+use crate::launch_wrapper::{self, PublishOutcome};
 use crate::models::LaunchOptionsConflict;
 use crate::{config, performance, steam};
 
@@ -29,6 +30,16 @@ pub fn save_launch_options_to_vdf(game_id: &str, launch_options: &str) -> Result
         .map_err(|e| format!("Failed to write localconfig.vdf: {}", e))?;
 
     Ok(())
+}
+
+/// Store-owned recipe stays in SQLite; Steam gets the stable wrapper string when possible.
+pub fn publish_launch_options_to_steam(
+    game_id: &str,
+    recipe: &str,
+) -> Result<PublishOutcome, String> {
+    let outcome = launch_wrapper::choose_steam_launch_options(recipe);
+    save_launch_options_to_vdf(game_id, &outcome.steam_launch_options)?;
+    Ok(outcome)
 }
 
 fn update_launch_options_in_vdf(
@@ -194,7 +205,8 @@ pub fn check_launch_options_conflict(
 
     match saved {
         Some(config) => {
-            let has_conflict = config.launch_options != steam_options;
+            let has_conflict =
+                launch_wrapper::launch_options_conflict(&config.launch_options, steam_options);
             Ok(LaunchOptionsConflict {
                 has_conflict,
                 saved_options: config.launch_options,
@@ -299,5 +311,17 @@ mod tests {
                 .unwrap()
                 .contains("maxDeviceMemory")
         );
+    }
+
+    #[test]
+    fn wrapper_string_round_trips_through_vdf_update() {
+        let updated = update_launch_options_in_vdf(
+            SAMPLE_VDF,
+            "2379780",
+            crate::launch_wrapper::STEAM_WRAPPER_LAUNCH_OPTIONS,
+        )
+        .unwrap();
+        assert!(updated.contains("protonbuddy %command%"));
+        assert!(!updated.contains("gamemoderun %command%"));
     }
 }
