@@ -1,0 +1,24 @@
+{
+  "tag_name": "v0.2.0",
+  "html_url": "https://github.com/snorripall/protonbuddy/releases/tag/v0.2.0",
+  "draft": false,
+  "prerelease": false,
+  "assets": [
+    {
+      "name": "ProtonBuddy-0.2.0-x86_64.AppImage",
+      "browser_download_url": "https://github.com/snorripall/protonbuddy/releases/download/v0.2.0/ProtonBuddy-0.2.0-x86_64.AppImage"
+    },
+    {
+      "name": "ProtonBuddy-0.2.0-x86_64.AppImage.sha256",
+      "browser_download_url": "https://github.com/snorripall/protonbuddy/releases/download/v0.2.0/ProtonBuddy-0.2.0-x86_64.AppImage.sha256"
+    },
+    {
+      "name": "ProtonBuddy-x86_64.AppImage",
+      "browser_download_url": "https://github.com/snorripall/protonbuddy/releases/download/v0.2.0/ProtonBuddy-x86_64.AppImage"
+    },
+    {
+      "name": "SHA256SUMS",
+      "browser_download_url": "https://github.com/snorripall/protonbuddy/releases/download/v0.2.0/SHA256SUMS"
+    }
+  ]
+}
