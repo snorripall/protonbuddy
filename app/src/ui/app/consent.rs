@@ -8,7 +8,7 @@ fn dialog_panel_bg() -> gpui::Hsla {
 }
 
 impl AppView {
-    pub(super) fn prompt_telemetry_consent(&self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn prompt_telemetry_consent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.settings.should_prompt_consent() {
             let view = cx.weak_entity();
             // The window root is installed only after this constructor returns.
@@ -73,13 +73,15 @@ impl AppView {
     /// persist that dump as handled so relaunch will not re-prompt until a new
     /// crash log exists. Global opt-out (`crash_report_consent == false`) still
     /// suppresses the dialog entirely.
-    pub(super) fn prompt_crash_report(&self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn prompt_crash_report(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.settings.crash_report_consent == Some(false) {
+            self.maybe_start_update_check(window, cx);
             return;
         }
         let Some((_path, dump_id)) = protonbuddy_lib::logging::newest_unhandled_crash(
             &self.settings.handled_crash_dumps,
         ) else {
+            self.maybe_start_update_check(window, cx);
             return;
         };
         let view = cx.weak_entity();
@@ -126,17 +128,19 @@ impl AppView {
                     )
                     .confirm()
                     .keyboard(false)
-                    .on_ok(move |_, _, cx| {
+                    .on_ok(move |_, window, cx| {
                         view_ok
                             .update(cx, |this, cx| {
                                 this.settings.mark_crash_dump_handled(dump_id_ok.clone());
                                 this.settings.crash_report_consent = Some(true);
                                 this.persist_settings_now(cx);
                                 this.submit_pending_crash_report(cx);
+                                // Update check after consent chain so modals never stack.
+                                this.maybe_start_update_check(window, cx);
                             })
                             .is_ok()
                     })
-                    .on_cancel(move |_, _, cx| {
+                    .on_cancel(move |_, window, cx| {
                         view_cancel
                             .update(cx, |this, cx| {
                                 this.settings.mark_crash_dump_handled(dump_id_cancel.clone());
@@ -144,6 +148,7 @@ impl AppView {
                                     this.settings.crash_report_consent = Some(false);
                                 }
                                 this.persist_settings_now(cx);
+                                this.maybe_start_update_check(window, cx);
                             })
                             .is_ok()
                     })
