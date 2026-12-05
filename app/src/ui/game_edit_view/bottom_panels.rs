@@ -225,6 +225,22 @@ mod tests {
         assert!(panels.validation.is_some());
     }
     #[test]
+    fn retain_keeps_steam_literal_not_composed_projection() {
+        // Steam-style quoting / absolute wrappers must survive load until the user edits.
+        let mut panels = BottomPanels::default();
+        let steam =
+            r#"DXVK_CONFIG="dxgi.maxFrameRate = 60" /usr/bin/gamemoderun %command% --label "$1""#;
+        panels.retain(
+            steam,
+            "DXVK_CONFIG=dxgi.maxFrameRate = 60 gamemoderun %command% --label $1".into(),
+        );
+        assert_eq!(panels.snapshot.text(), steam);
+        assert_eq!(
+            panels.text("DXVK_CONFIG=dxgi.maxFrameRate = 60 gamemoderun %command% --label $1"),
+            steam
+        );
+    }
+
     fn snapshot_refresh_restores_literal_text_when_model_changes_are_reverted() {
         // Given retained whitespace and a command changed through a toggle.
         let mut panels = BottomPanels::default();

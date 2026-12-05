@@ -486,27 +486,27 @@ impl GameEditView {
 
     fn apply_parsed(&mut self, options: &str) {
         // Never treat Steam's stable wrapper string as a recipe (would re-exec loop).
-        let options = protonbuddy_lib::launch_wrapper::editor_recipe_from_steam_options(options);
-        let (toggles, env_vars, wrappers, args) = parse_launch_options(options);
-        self.toggles = toggles;
-        self.custom_env_vars = env_vars;
-        self.custom_wrappers = wrappers
-            .into_iter()
-            .filter(|wrapper| {
-                Path::new(wrapper)
-                    .file_name()
-                    .and_then(|name| name.to_str())
-                    .map(|name| name != "protonbuddy" && name != "protonbuddy-cli")
-                    .unwrap_or(true)
-            })
-            .collect();
-        self.custom_args = args;
-        self.retain_bottom_text(compose_launch_options(
+        let options =
+            protonbuddy_lib::launch_wrapper::editor_recipe_from_steam_options(options).to_string();
+        // Hydrate toggles/overrides from the literal text, but keep that exact Steam /
+        // custom string as the retained command. Composed output is only a projection
+        // until the user edits (see BottomPanels::retain / reconcile).
+        self.retain_bottom_text(options);
+        self.custom_wrappers.retain(|wrapper| {
+            Path::new(wrapper)
+                .file_name()
+                .and_then(|name| name.to_str())
+                .map(|name| name != "protonbuddy" && name != "protonbuddy-cli")
+                .unwrap_or(true)
+        });
+        let projection = compose_launch_options(
             &self.toggles,
             &self.custom_env_vars,
             &self.custom_wrappers,
             &self.custom_args,
-        ));
+        );
+        self.bottom
+            .retain(&self.bottom.original.clone(), projection);
     }
 
     fn composed_launch_options(&self) -> String {
