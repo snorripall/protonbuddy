@@ -95,7 +95,7 @@ impl AppView {
                                 .text_sm()
                                 .text_color(muted)
                                 .child(
-                                    "Community recommendation data from ProtonDB by bdefore, licensed under ODbL.",
+                                    "Initial recommendation data comes from ProtonDB by bdefore, licensed under ODbL.",
                                 ),
                         )
                         .child(
