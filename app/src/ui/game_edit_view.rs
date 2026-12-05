@@ -357,6 +357,8 @@ pub struct GameEditView {
     optimize_result: Option<String>,
     /// Local compat-fact notes for this machine + current launch config.
     compat_notes: Vec<CompatWarning>,
+    /// Composed launch line last used to compute `compat_notes` (skip redundant work).
+    compat_notes_for: Option<String>,
     toggles: GameConfigurationToggles,
     custom_env_vars: Vec<EnvVarEntry>,
     custom_wrappers: Vec<String>,
@@ -417,6 +419,7 @@ impl GameEditView {
             error: None,
             optimize_result: None,
             compat_notes: Vec::new(),
+            compat_notes_for: None,
             toggles: GameConfigurationToggles::default(),
             custom_env_vars: Vec::new(),
             custom_wrappers: Vec::new(),
@@ -537,11 +540,15 @@ impl GameEditView {
     }
 
     /// Match curated facts to local compositor/GPU/distro + current launch tokens.
-    /// Display-only; never rewrites Steam launch strings.
+    /// Display-only; never rewrites Steam launch strings. Not a modal — inline notes only.
     fn refresh_compat_notes(&mut self) {
         let composed = self.composed_launch_options();
+        if self.compat_notes_for.as_deref() == Some(composed.as_str()) {
+            return;
+        }
         self.compat_notes =
             compat_facts::warnings_for(&self.system_info_full, &[composed.as_str()]);
+        self.compat_notes_for = Some(composed);
     }
 
     fn render_compat_notes(&self, cx: &Context<Self>) -> Option<gpui::AnyElement> {
@@ -1096,6 +1103,8 @@ impl Render for GameEditView {
             &self.custom_args,
         );
         self.bottom.refresh(&projection);
+        // Only recompute when the composed line changed — avoid mutating notes every
+        // paint (keeps conflict/confirm dialog defer timing predictable).
         self.refresh_compat_notes();
         let mb = params::vram::reported_limit_mb(&self.custom_env_vars).unwrap_or(0);
         let value = vram_slider_value(mb, self.vram_max_mb.unwrap_or(0));
