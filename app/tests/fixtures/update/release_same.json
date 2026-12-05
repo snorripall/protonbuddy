@@ -1,0 +1,16 @@
+{
+  "tag_name": "v0.1.0",
+  "html_url": "https://github.com/snorripall/protonbuddy/releases/tag/v0.1.0",
+  "draft": false,
+  "prerelease": false,
+  "assets": [
+    {
+      "name": "ProtonBuddy-0.1.0-x86_64.AppImage",
+      "browser_download_url": "https://github.com/snorripall/protonbuddy/releases/download/v0.1.0/ProtonBuddy-0.1.0-x86_64.AppImage"
+    },
+    {
+      "name": "ProtonBuddy-0.1.0-x86_64.AppImage.sha256",
+      "browser_download_url": "https://github.com/snorripall/protonbuddy/releases/download/v0.1.0/ProtonBuddy-0.1.0-x86_64.AppImage.sha256"
+    }
+  ]
+}

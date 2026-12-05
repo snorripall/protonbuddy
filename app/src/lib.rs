@@ -26,6 +26,8 @@ pub mod steam;
 pub mod system;
 #[cfg(feature = "telemetry")]
 pub mod telemetry;
+#[cfg(feature = "auto-update")]
+pub mod update;
 pub mod upscaling;
 pub mod utils;
 

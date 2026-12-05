@@ -24,7 +24,11 @@ crate-type = ["rlib"]
 
 [features]
 default = ["gpui-app", "telemetry", "upscaler-downloads"]
-gpui-app = ["dep:gpui", "dep:gpui-component", "dep:attohttpc"]
+# App self-update discovery/apply (GitHub Releases). Pure logic + semver; HTTP
+# transport still needs an attohttpc-enabled feature (gpui-app / telemetry / …).
+# Kept out of CLI-only `--no-default-features` builds unless explicitly enabled.
+auto-update = ["dep:semver"]
+gpui-app = ["dep:gpui", "dep:gpui-component", "dep:attohttpc", "auto-update"]
 telemetry = ["dep:attohttpc"]
 upscaler-downloads = ["dep:attohttpc"]
 
@@ -49,6 +53,8 @@ regex = "1.0"
 serde_yaml = "0.9"
 new-vdf-parser = "0.2"
 attohttpc = { version = "0.31.0", optional = true }
+# Semver compare for GitHub release tags vs CARGO_PKG_VERSION (auto-update only).
+semver = { version = "1", optional = true }
 sha2 = "0.10"
 # Read Windows DLL version resources on Linux without loading or executing the DLL.
 pelite = { version = "0.10", default-features = false, features = ["std"] }
