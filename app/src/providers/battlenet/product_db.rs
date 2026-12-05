@@ -273,7 +273,14 @@ mod tests {
         assert_eq!(wowf.install_path, "Z:/pb_fx/World of Warcraft");
         assert_eq!(wowf.flavor.as_deref(), Some("_forever_"));
         assert!(installs.iter().any(|p| p.uid == "wow"));
-        assert!(installs.iter().any(|p| p.uid == "bna"));
+        // Scrubbed fixture uses Battle.net product uid `battle.net` with family `bna`
+        // (launcher uids are filtered later by `product_meta`).
+        let battle = installs
+            .iter()
+            .find(|p| p.uid == "battle.net")
+            .expect("battle.net");
+        assert_eq!(battle.family.as_deref(), Some("bna"));
+        assert_eq!(battle.install_path, "Z:/pb_fx/Battle.net");
     }
 
     #[test]
