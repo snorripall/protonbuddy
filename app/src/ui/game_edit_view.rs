@@ -11,7 +11,7 @@ use gpui_component::{
     v_flex,
 };
 use protonbuddy_lib::commands::{
-    check_launch_options_conflict, cli_optimize_game, save_launch_options_to_vdf,
+    check_launch_options_conflict, cli_optimize_game, publish_launch_options_to_steam,
 };
 use protonbuddy_lib::models::{
     EnvVarEntry, Game, GameConfiguration, GameConfigurationToggles, LaunchOptionsConflict,
@@ -527,7 +527,7 @@ impl GameEditView {
         cx.notify();
     }
 
-    /// Conflict resolution: overwrite Steam with the ProtonBuddy config, then
+    /// Conflict resolution: overwrite Steam with the ProtonBuddy wrapper, then
     /// load the saved configuration (mirrors `useProtonBuddyConfig`).
     fn use_protonbuddy_config(&mut self, saved_options: String, cx: &mut Context<Self>) {
         self.loading = true;
@@ -539,16 +539,22 @@ impl GameEditView {
             let result = cx
                 .background_executor()
                 .spawn(async move {
-                    save_launch_options_to_vdf(&game_id, &saved_options)?;
+                    let outcome = publish_launch_options_to_steam(&game_id, &saved_options)?;
                     let config = PerformanceStore::load_config(&game_id).ok().flatten();
-                    Ok::<_, String>((config, saved_options))
+                    Ok::<_, String>((config, saved_options, outcome.warning))
                 })
                 .await;
             this.update(cx, |view, cx| {
                 view.loading = false;
                 match result {
-                    Ok((Some(config), _)) => view.apply_config(&config),
-                    Ok((None, saved_options)) => view.apply_parsed(&saved_options),
+                    Ok((Some(config), _, warning)) => {
+                        view.apply_config(&config);
+                        view.error = warning;
+                    }
+                    Ok((None, saved_options, warning)) => {
+                        view.apply_parsed(&saved_options);
+                        view.error = warning;
+                    }
                     Err(e) => view.error = Some(format!("Failed to restore config: {e}")),
                 }
                 cx.notify();
@@ -561,10 +567,31 @@ impl GameEditView {
     /// Conflict resolution: parse the Steam options into the model and persist
     /// them to the database (mirrors `useSteamConfig`).
     fn use_steam_config(&mut self, steam_options: String, cx: &mut Context<Self>) {
+        // The stable wrapper string is not a recipe — keep / reload the store.
+        if protonbuddy_lib::is_wrapper_launch_options(&steam_options) {
+            self.error = None;
+            let game_id = self.game_id.clone();
+            let this = cx.weak_entity();
+            cx.spawn(async move |_, cx| {
+                let config = cx
+                    .background_executor()
+                    .spawn(async move { PerformanceStore::load_config(&game_id).ok().flatten() })
+                    .await;
+                this.update(cx, |view, cx| {
+                    if let Some(config) = config {
+                        view.apply_config(&config);
+                    }
+                    cx.notify();
+                })
+                .ok();
+            })
+            .detach();
+            return;
+        }
         self.apply_parsed(&steam_options);
         self.error = None;
         cx.notify();
-        // Persist the adopted Steam options exactly as Steam has them.
+        // Persist the adopted Steam recipe locally (Steam will get the wrapper on save).
         let config = self.build_configuration(steam_options);
         let this = cx.weak_entity();
         cx.spawn(async move |_, cx| {
@@ -583,8 +610,7 @@ impl GameEditView {
         .detach();
     }
 
-    /// Save the structured configuration to the database and the composed
-    /// launch options to Steam (mirrors `handleSave`).
+    /// Save the structured recipe locally and publish `protonbuddy %command%` to Steam.
     fn save(&mut self, cx: &mut Context<Self>) {
         if self.saving || self.dlss_panel.read(cx).is_busy() {
             return;
@@ -604,8 +630,9 @@ impl GameEditView {
                         dlss.apply()?;
                     }
                     PerformanceStore::save_config(&config)?;
-                    save_launch_options_to_vdf(&config.game_id, &config.launch_options)?;
-                    Ok::<_, String>(())
+                    let outcome =
+                        publish_launch_options_to_steam(&config.game_id, &config.launch_options)?;
+                    Ok::<_, String>(outcome.warning)
                 })
                 .await;
             this.update(cx, |view, cx| {
@@ -613,7 +640,11 @@ impl GameEditView {
                 view.dlss_panel
                     .update(cx, |panel, cx| panel.finish_save(result.is_ok(), cx));
                 match result {
-                    Ok(()) => cx.emit(NavigateBack),
+                    Ok(None) => cx.emit(NavigateBack),
+                    Ok(Some(warning)) => {
+                        // Keep the editor open so the PATH / shim warning is visible.
+                        view.error = Some(warning);
+                    }
                     Err(e) => view.error = Some(format!("Failed to save: {e}")),
                 }
                 cx.notify();
@@ -714,7 +745,7 @@ impl GameEditView {
                 .child(conflict_option_block(
                     "ProtonBuddy Configuration",
                     saved_options.clone(),
-                    "This will overwrite the Steam launch options",
+                    "Stores this recipe and sets Steam to protonbuddy %command%",
                     cx,
                 ))
                 .child(conflict_option_block(

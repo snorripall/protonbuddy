@@ -87,6 +87,10 @@ impl GameEditView {
                     .child(div().text_color(theme.accent_foreground).child("SYSTEM PARAMS"))
                     .child(div().text_color(theme.warning).child("USER OVERRIDES"))
                     .child(div().text_color(theme.primary).child("TARGET %command%"))))
+            .child(div().text_xs().text_color(theme.muted_foreground).child(format!(
+                "Steam Launch Options: {} — ProtonBuddy expands the stored recipe below at launch.",
+                protonbuddy_lib::STEAM_WRAPPER_LAUNCH_OPTIONS
+            )))
             .child(h_flex().flex_wrap().items_center().gap_3().p_3().min_w_0().bg(theme.background).border_1().border_color(theme.border)
                 .child(h_flex().flex_1().min_w(px(300.)).flex_wrap().gap_2().text_sm().font_family(theme.mono_font_family.clone()).children(chips))
                 .child(h_flex().flex_shrink_0().flex_wrap().gap_2()

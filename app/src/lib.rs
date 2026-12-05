@@ -12,6 +12,7 @@ pub mod fsr;
 pub mod hardware;
 #[cfg(feature = "telemetry")]
 pub mod identity;
+pub mod launch_wrapper;
 pub mod library;
 pub mod logging;
 pub mod models;
@@ -29,5 +30,9 @@ pub mod utils;
 
 pub use commands::{
     check_launch_options_conflict, cli_optimize_game, cli_scan_games, cli_scan_games_fresh,
-    cli_scan_games_with_cache, save_launch_options_to_vdf, test_macos_scan_games,
+    cli_scan_games_with_cache, publish_launch_options_to_steam, save_launch_options_to_vdf,
+    test_macos_scan_games,
+};
+pub use launch_wrapper::{
+    STEAM_WRAPPER_LAUNCH_OPTIONS, install_user_shim, is_wrapper_launch_options,
 };
