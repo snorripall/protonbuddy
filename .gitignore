@@ -2,6 +2,16 @@
 logs
 *.log
 
+# Dependencies (JS leftovers / tooling)
+node_modules/
+
+# Rust build output (crate is under app/; ignore root target too)
+/target/
+app/target/
+
+# Legacy Tauri tree left after rename to app/ — local build debris only
+/src-tauri/
+
 # Build / package output
 dist
 *.local
