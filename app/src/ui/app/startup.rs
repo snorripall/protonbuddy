@@ -18,6 +18,11 @@ impl AssetSource for FsAssets {
                     include_bytes!("../assets/settings-2.svg").as_slice().into(),
                 ));
             }
+            "icons/logo-heart.svg" => {
+                return Ok(Some(
+                    include_bytes!("../assets/logo-heart.svg").as_slice().into(),
+                ));
+            }
             _ => {}
         }
         std::fs::read(path)

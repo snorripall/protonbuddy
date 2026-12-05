@@ -48,6 +48,9 @@ native_stage() {
     install -d "$stage/usr/bin" "$stage/usr/lib/protonbuddy/bin" \
         "$stage/usr/lib/protonbuddy/lib" "$stage/usr/share/applications" \
         "$stage/usr/share/icons/hicolor/scalable/apps" "$stage/usr/share/doc/protonbuddy"
+    for size in 16 24 32 48 64 128 256 512; do
+        install -d "$stage/usr/share/icons/hicolor/${size}x${size}/apps"
+    done
     install -m 755 "$appdir/usr/bin/protonbuddy" "$stage/usr/lib/protonbuddy/bin/protonbuddy"
     cp -a -- "$appdir/usr/lib/." "$stage/usr/lib/protonbuddy/lib/"
     # Keep GLIBC and the Vulkan loader/driver on the host, even on future rebuilds.
@@ -69,6 +72,11 @@ native_stage() {
     install -m 755 "$root/scripts/packaging-native/protonbuddy" "$stage/usr/bin/protonbuddy"
     install -m 644 "$root/scripts/assets/protonbuddy.desktop" "$stage/usr/share/applications/"
     install -m 644 "$root/scripts/assets/protonbuddy.svg" "$stage/usr/share/icons/hicolor/scalable/apps/"
+    for size in 16 24 32 48 64 128 256 512; do
+        install -m 644 \
+            "$root/scripts/assets/icons/hicolor/${size}x${size}/apps/protonbuddy.png" \
+            "$stage/usr/share/icons/hicolor/${size}x${size}/apps/"
+    done
     install -m 644 "$appdir/BUILD-INFO.txt" "$stage/usr/share/doc/protonbuddy/"
     install -m 644 "$root/scripts/packaging-native/package-notes.txt" "$stage/usr/share/doc/protonbuddy/"
     printf '%s  %s\n' "$digest" "$appimage_name" > "$stage/usr/share/doc/protonbuddy/SOURCE-AppImage.sha256"

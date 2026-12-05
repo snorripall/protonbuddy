@@ -1,6 +1,6 @@
 use super::{AppView, Route};
 use crate::ui::state::LibraryLoadState;
-use gpui::{Context, div, prelude::*, px};
+use gpui::{Context, div, prelude::*, px, svg};
 use gpui_component::{
     ActiveTheme,
     button::{Button, ButtonVariants},
@@ -27,10 +27,18 @@ impl AppView {
                     .h(px(64.))
                     .flex()
                     .items_center()
+                    .gap_2()
                     .px_5()
                     .border_b_1()
                     .border_color(cx.theme().border)
                     .font_weight(gpui::FontWeight::SEMIBOLD)
+                    .child(
+                        svg()
+                            .path("icons/logo-heart.svg")
+                            .w(px(26.))
+                            .h(px(22.))
+                            .flex_shrink_0(),
+                    )
                     .child("PROTON BUDDY"),
             )
             .child(div().h_2())

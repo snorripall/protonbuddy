@@ -44,4 +44,5 @@ cp -a /stage/. %{buildroot}/
 /usr/lib/protonbuddy/lib
 /usr/share/applications/protonbuddy.desktop
 /usr/share/icons/hicolor/scalable/apps/protonbuddy.svg
+/usr/share/icons/hicolor/*/apps/protonbuddy.png
 /usr/share/doc/protonbuddy

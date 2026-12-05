@@ -9,11 +9,15 @@ cargo build --locked --release --bin protonbuddy
 mkdir -p /build/appimage-tmp
 export TMPDIR=/build/appimage-tmp
 rm -rf -- /build/ProtonBuddy.AppDir
+icon_args=(--icon-file /source/scripts/assets/protonbuddy.svg)
+for size in 16 24 32 48 64 128 256 512; do
+    icon_args+=(--icon-file "/source/scripts/assets/icons/hicolor/${size}x${size}/apps/protonbuddy.png")
+done
 /tools/linuxdeploy.AppImage --appimage-extract-and-run \
     --appdir /build/ProtonBuddy.AppDir \
     --executable /build/target/release/protonbuddy \
     --desktop-file /source/scripts/assets/protonbuddy.desktop \
-    --icon-file /source/scripts/assets/protonbuddy.svg
+    "${icon_args[@]}"
 
 {
     printf 'Version: %s\n' "$version"

@@ -1,5 +1,7 @@
 # Proton Buddy
 
+![Proton Buddy](docs/images/logo-heart.png)
+
 **Max FPS. Zero tinkering.**
 
 Proton Buddy is a free, open-source Linux app that configures Steam games for
