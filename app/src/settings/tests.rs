@@ -44,6 +44,48 @@ fn test_crash_consent_transitions() {
 }
 
 #[test]
+fn test_handled_crash_dumps_persist_and_dedupe() {
+    let tmp = TempDir::new().unwrap();
+    let path = tmp.path().join("settings.json");
+
+    let mut settings = AppSettings::default();
+    assert!(settings.handled_crash_dumps.is_empty());
+    settings.mark_crash_dump_handled("crash-1.txt:1:10".into());
+    settings.mark_crash_dump_handled("crash-1.txt:1:10".into());
+    settings.mark_crash_dump_handled("crash-2.txt:2:20".into());
+    assert_eq!(
+        settings.handled_crash_dumps,
+        vec![
+            "crash-1.txt:1:10".to_string(),
+            "crash-2.txt:2:20".to_string()
+        ]
+    );
+    assert!(settings.has_handled_crash_dump("crash-1.txt:1:10"));
+    assert!(!settings.has_handled_crash_dump("crash-3.txt:3:30"));
+
+    save_to(&path, &settings).unwrap();
+    let loaded = load_from(&path);
+    assert_eq!(loaded.handled_crash_dumps, settings.handled_crash_dumps);
+}
+
+#[test]
+fn test_handled_crash_dumps_cap() {
+    let mut settings = AppSettings::default();
+    for i in 0..(AppSettings::HANDLED_CRASH_DUMP_LIMIT + 5) {
+        settings.mark_crash_dump_handled(format!("crash-{i}.txt:{i}:{i}"));
+    }
+    assert_eq!(
+        settings.handled_crash_dumps.len(),
+        AppSettings::HANDLED_CRASH_DUMP_LIMIT
+    );
+    assert!(!settings.has_handled_crash_dump("crash-0.txt:0:0"));
+    let newest = AppSettings::HANDLED_CRASH_DUMP_LIMIT + 4;
+    assert!(settings.has_handled_crash_dump(&format!(
+        "crash-{newest}.txt:{newest}:{newest}"
+    )));
+}
+
+#[test]
 fn test_round_trip() {
     let tmp = TempDir::new().unwrap();
     let path = tmp.path().join("settings.json");

@@ -34,6 +34,10 @@ pub struct AppSettings {
     /// Separate opt-in for crash/bug report uploads (not launch-option telemetry).
     #[serde(default)]
     pub crash_report_consent: Option<bool>,
+    /// Crash dump identities (`name:mtime:len`) the user already dismissed or sent.
+    /// The launch consent dialog only prompts for dumps not listed here.
+    #[serde(default)]
+    pub handled_crash_dumps: Vec<String>,
     /// v2-capable API base (no `/v1` suffix). Used for enrollment, reports, and
     /// authenticated ingest.
     #[serde(default = "default_api_endpoint")]
@@ -63,6 +67,7 @@ impl Default for AppSettings {
             update_interval_mins: default_update_interval_mins(),
             telemetry_consent: None,
             crash_report_consent: None,
+            handled_crash_dumps: Vec::new(),
             api_endpoint: default_api_endpoint(),
             telemetry_endpoint: default_telemetry_endpoint(),
             selected_steam_root: None,
@@ -74,6 +79,9 @@ impl Default for AppSettings {
 }
 
 impl AppSettings {
+    /// Cap retained handled-dump ids so settings.json cannot grow without bound.
+    const HANDLED_CRASH_DUMP_LIMIT: usize = 64;
+
     pub fn telemetry_enabled(&self) -> bool {
         self.telemetry_consent == Some(true)
     }
@@ -88,6 +96,23 @@ impl AppSettings {
 
     pub fn should_prompt_crash_consent(&self) -> bool {
         self.crash_report_consent.is_none()
+    }
+
+    pub fn has_handled_crash_dump(&self, id: &str) -> bool {
+        self.handled_crash_dumps.iter().any(|h| h == id)
+    }
+
+    /// Record that the user dismissed or sent this dump so the launch dialog
+    /// will not ask again until a new dump appears.
+    pub fn mark_crash_dump_handled(&mut self, id: String) {
+        if self.has_handled_crash_dump(&id) {
+            return;
+        }
+        self.handled_crash_dumps.push(id);
+        if self.handled_crash_dumps.len() > Self::HANDLED_CRASH_DUMP_LIMIT {
+            let excess = self.handled_crash_dumps.len() - Self::HANDLED_CRASH_DUMP_LIMIT;
+            self.handled_crash_dumps.drain(0..excess);
+        }
     }
 
     /// Trimmed v2 API base URL used for enrollment and authenticated writes.
