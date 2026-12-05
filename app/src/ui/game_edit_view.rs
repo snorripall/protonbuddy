@@ -20,6 +20,7 @@ use protonbuddy_lib::models::{
 #[cfg(feature = "telemetry")]
 use protonbuddy_lib::telemetry;
 use protonbuddy_lib::{params, system};
+use std::path::Path;
 
 mod bottom_panels;
 mod command;
@@ -484,12 +485,28 @@ impl GameEditView {
     }
 
     fn apply_parsed(&mut self, options: &str) {
+        // Never treat Steam's stable wrapper string as a recipe (would re-exec loop).
+        let options = protonbuddy_lib::launch_wrapper::editor_recipe_from_steam_options(options);
         let (toggles, env_vars, wrappers, args) = parse_launch_options(options);
         self.toggles = toggles;
         self.custom_env_vars = env_vars;
-        self.custom_wrappers = wrappers;
+        self.custom_wrappers = wrappers
+            .into_iter()
+            .filter(|wrapper| {
+                Path::new(wrapper)
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .map(|name| name != "protonbuddy" && name != "protonbuddy-cli")
+                    .unwrap_or(true)
+            })
+            .collect();
         self.custom_args = args;
-        self.retain_bottom_text(options.to_string());
+        self.retain_bottom_text(compose_launch_options(
+            &self.toggles,
+            &self.custom_env_vars,
+            &self.custom_wrappers,
+            &self.custom_args,
+        ));
     }
 
     fn composed_launch_options(&self) -> String {

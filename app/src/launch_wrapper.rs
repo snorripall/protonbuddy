@@ -25,6 +25,15 @@ pub fn is_wrapper_launch_options(options: &str) -> bool {
     tokens.len() == 2 && tokens[0] == "protonbuddy" && tokens[1] == "%command%"
 }
 
+/// Recipe text to load into the editor when Steam only has the wrapper string.
+pub fn editor_recipe_from_steam_options(steam_options: &str) -> &str {
+    if is_wrapper_launch_options(steam_options) {
+        "%command%"
+    } else {
+        steam_options
+    }
+}
+
 /// Whether this process invocation should expand a stored recipe and exec.
 ///
 /// Steam sets `SteamAppId` / `SteamGameId` when launching a title. Known CLI
@@ -70,20 +79,35 @@ pub struct ExpandedLaunch {
     pub args: Vec<OsString>,
 }
 
+fn is_self_wrapper_name(name: &OsStr) -> bool {
+    let raw = name.to_string_lossy();
+    let base = Path::new(raw.as_ref())
+        .file_name()
+        .and_then(|f| f.to_str())
+        .unwrap_or(raw.as_ref());
+    matches!(base, "protonbuddy" | "protonbuddy-cli")
+}
+
+/// Collapse the stable Steam wrapper string (or empty) to a passthrough recipe.
+pub fn normalize_recipe_for_expansion(recipe: &str) -> &str {
+    let recipe = recipe.trim();
+    if recipe.is_empty() || is_wrapper_launch_options(recipe) {
+        "%command%"
+    } else {
+        recipe
+    }
+}
+
 /// Expand a stored launch recipe around Steam's already-substituted command argv.
 ///
 /// `steam_command` is everything Steam placed after `protonbuddy` once `%command%`
-/// was replaced (Proton, game exe, Steam's own args).
+/// was replaced (Proton, game exe, Steam's own args). Leading `protonbuddy`
+/// wrappers are dropped so expansion never re-execs this process.
 pub fn expand_recipe(
     recipe: &str,
     steam_command: &[impl AsRef<OsStr>],
 ) -> Result<ExpandedLaunch, LaunchError> {
-    let recipe = recipe.trim();
-    let recipe = if recipe.is_empty() {
-        "%command%"
-    } else {
-        recipe
-    };
+    let recipe = normalize_recipe_for_expansion(recipe);
 
     let parsed = LaunchText::parse(recipe);
     if let Some(issue) = parsed.issues().first() {
@@ -96,7 +120,11 @@ pub fn expand_recipe(
     for token in parsed.tokens() {
         match &token.kind {
             TokenKind::Assignment { key, value } => env.push((key.clone(), value.clone())),
-            TokenKind::Wrapper(name) => wrappers.push(OsString::from(name)),
+            TokenKind::Wrapper(name) => {
+                if !is_self_wrapper_name(OsStr::new(name)) {
+                    wrappers.push(OsString::from(name));
+                }
+            }
             TokenKind::Command => {}
             TokenKind::Argument(arg) => trailing.push(OsString::from(arg)),
         }
@@ -108,6 +136,17 @@ pub fn expand_recipe(
     argv.extend(steam_command.iter().map(|s| s.as_ref().to_os_string()));
     argv.extend(trailing);
 
+    if argv.is_empty() {
+        return Err(LaunchError::Placeholder);
+    }
+
+    // Defensive: never exec ourselves even if a path slipped through.
+    while argv
+        .first()
+        .is_some_and(|program| is_self_wrapper_name(program))
+    {
+        argv.remove(0);
+    }
     if argv.is_empty() {
         return Err(LaunchError::Placeholder);
     }
@@ -147,20 +186,26 @@ pub fn run_as_wrapper(steam_command: &[OsString]) -> Result<(), String> {
     }
 
     let recipe = match steam_app_id() {
-        Some(app_id) => load_stored_recipe(&app_id)?.filter(|r| !r.trim().is_empty()),
+        Some(app_id) => match load_stored_recipe(&app_id) {
+            Ok(recipe) => recipe.filter(|r| !r.trim().is_empty()),
+            Err(err) => {
+                tracing::warn!(
+                    "failed to load stored launch recipe for {app_id}: {err}; passing Steam command through"
+                );
+                None
+            }
+        },
         None => None,
     };
 
     let expanded = match recipe.as_deref() {
-        Some(recipe) if !is_wrapper_launch_options(recipe) => {
-            expand_recipe(recipe, steam_command).unwrap_or_else(|err| {
-                tracing::warn!(
-                    "stored launch recipe could not be expanded ({err}); passing Steam command through"
-                );
-                passthrough(steam_command)
-            })
-        }
-        _ => passthrough(steam_command),
+        Some(recipe) => expand_recipe(recipe, steam_command).unwrap_or_else(|err| {
+            tracing::warn!(
+                "stored launch recipe could not be expanded ({err}); passing Steam command through"
+            );
+            passthrough(steam_command)
+        }),
+        None => passthrough(steam_command),
     };
 
     let mut command = Command::new(&expanded.program);
@@ -207,10 +252,25 @@ fn shell_single_quote(path: &Path) -> String {
     format!("'{}'", raw.replace('\'', "'\\''"))
 }
 
-/// Install or refresh `~/.local/bin/protonbuddy` so Steam can resolve the wrapper.
-pub fn install_user_shim() -> Result<PathBuf, String> {
-    let target = wrapper_target_exe()?;
-    let shim = user_shim_path()?;
+fn paths_refer_to_same_location(a: &Path, b: &Path) -> bool {
+    if a == b {
+        return true;
+    }
+    match (fs::canonicalize(a), fs::canonicalize(b)) {
+        (Ok(ca), Ok(cb)) => ca == cb,
+        _ => false,
+    }
+}
+
+/// Install or refresh a shim at `shim` that execs `target`.
+///
+/// Refuses to truncate `target` itself (e.g. AppImage already named
+/// `~/.local/bin/protonbuddy`).
+pub fn install_user_shim_at(shim: &Path, target: &Path) -> Result<PathBuf, String> {
+    if paths_refer_to_same_location(shim, target) {
+        return Ok(shim.to_path_buf());
+    }
+
     let bin_dir = shim
         .parent()
         .ok_or_else(|| "shim path has no parent".to_string())?;
@@ -219,19 +279,24 @@ pub fn install_user_shim() -> Result<PathBuf, String> {
 
     let script = format!(
         "#!/bin/sh\n# ProtonBuddy Steam launch wrapper shim.\nexec {target} \"$@\"\n",
-        target = shell_single_quote(&target)
+        target = shell_single_quote(target)
     );
 
     let mut opts = fs::OpenOptions::new();
     opts.write(true).create(true).truncate(true).mode(0o755);
     let mut file = opts
-        .open(&shim)
+        .open(shim)
         .map_err(|e| format!("failed to write {}: {e}", shim.display()))?;
     file.write_all(script.as_bytes())
         .map_err(|e| format!("failed to write {}: {e}", shim.display()))?;
     file.sync_all()
         .map_err(|e| format!("failed to sync {}: {e}", shim.display()))?;
-    Ok(shim)
+    Ok(shim.to_path_buf())
+}
+
+/// Install or refresh `~/.local/bin/protonbuddy` so Steam can resolve the wrapper.
+pub fn install_user_shim() -> Result<PathBuf, String> {
+    install_user_shim_at(&user_shim_path()?, &wrapper_target_exe()?)
 }
 
 /// Whether `protonbuddy` resolves on PATH (Steam needs this for the stable string).
@@ -240,8 +305,11 @@ pub fn protonbuddy_resolvable_on_path() -> bool {
 }
 
 fn which_protonbuddy() -> Option<PathBuf> {
-    let path = std::env::var_os("PATH")?;
-    std::env::split_paths(&path).find_map(|dir| {
+    which_protonbuddy_in(std::env::var_os("PATH")?)
+}
+
+fn which_protonbuddy_in(path_value: impl AsRef<OsStr>) -> Option<PathBuf> {
+    std::env::split_paths(path_value.as_ref()).find_map(|dir| {
         let candidate = dir.join("protonbuddy");
         is_executable_file(&candidate).then_some(candidate)
     })
@@ -264,19 +332,34 @@ pub struct PublishOutcome {
     pub warning: Option<String>,
 }
 
-/// Persist the recipe locally (caller) then write Steam's LaunchOptions.
-///
-/// Prefers the stable wrapper string when `protonbuddy` is resolvable; otherwise
-/// falls back to writing the full recipe so launches are not bricked.
-pub fn choose_steam_launch_options(recipe: &str) -> PublishOutcome {
-    let shim_result = install_user_shim();
+/// Decide Steam LaunchOptions for a stored recipe given wrapper availability.
+pub fn steam_options_for_recipe(recipe: &str, wrapper_resolvable: bool) -> (String, bool) {
+    if wrapper_resolvable {
+        (STEAM_WRAPPER_LAUNCH_OPTIONS.to_string(), true)
+    } else {
+        let steam = if recipe.trim().is_empty() || is_wrapper_launch_options(recipe) {
+            "%command%".to_string()
+        } else {
+            recipe.to_string()
+        };
+        (steam, false)
+    }
+}
+
+fn publish_outcome(
+    recipe: &str,
+    wrapper_resolvable: bool,
+    shim_result: Result<PathBuf, String>,
+) -> PublishOutcome {
     let shim_path = shim_result.as_ref().ok().cloned();
     let shim_error = shim_result.err();
+    let (steam_launch_options, wrapper_active) =
+        steam_options_for_recipe(recipe, wrapper_resolvable);
 
-    if protonbuddy_resolvable_on_path() {
+    if wrapper_active {
         PublishOutcome {
-            steam_launch_options: STEAM_WRAPPER_LAUNCH_OPTIONS.to_string(),
-            wrapper_active: true,
+            steam_launch_options,
+            wrapper_active,
             shim_path,
             warning: shim_error.map(|e| {
                 format!("wrapper is on PATH but refreshing ~/.local/bin shim failed: {e}")
@@ -295,18 +378,22 @@ pub fn choose_steam_launch_options(recipe: &str) -> PublishOutcome {
                 path.display()
             ));
         }
-        let steam = if recipe.trim().is_empty() {
-            "%command%".to_string()
-        } else {
-            recipe.to_string()
-        };
         PublishOutcome {
-            steam_launch_options: steam,
-            wrapper_active: false,
+            steam_launch_options,
+            wrapper_active,
             shim_path,
             warning: Some(warning),
         }
     }
+}
+
+/// Persist the recipe locally (caller) then write Steam's LaunchOptions.
+///
+/// Prefers the stable wrapper string when `protonbuddy` is resolvable; otherwise
+/// falls back to writing the full recipe so launches are not bricked.
+pub fn choose_steam_launch_options(recipe: &str) -> PublishOutcome {
+    let shim_result = install_user_shim();
+    publish_outcome(recipe, protonbuddy_resolvable_on_path(), shim_result)
 }
 
 /// Compare Steam's LaunchOptions against the stored recipe under the wrapper model.
@@ -327,6 +414,7 @@ pub fn launch_options_conflict(saved_recipe: &str, steam_options: &str) -> bool 
 mod tests {
     use super::*;
     use std::ffi::OsString;
+    use std::os::unix::fs::PermissionsExt;
 
     #[test]
     fn detects_stable_wrapper_string() {
@@ -337,6 +425,18 @@ mod tests {
             "protonbuddy gamemoderun %command%"
         ));
         assert!(!is_wrapper_launch_options("%command%"));
+    }
+
+    #[test]
+    fn editor_recipe_avoids_persisting_wrapper_prefix() {
+        assert_eq!(
+            editor_recipe_from_steam_options("protonbuddy %command%"),
+            "%command%"
+        );
+        assert_eq!(
+            editor_recipe_from_steam_options("gamemoderun %command%"),
+            "gamemoderun %command%"
+        );
     }
 
     #[test]
@@ -373,6 +473,33 @@ mod tests {
     }
 
     #[test]
+    fn strips_outer_protonbuddy_wrapper_to_avoid_reexec_loop() {
+        let steam = [
+            OsString::from("/opt/proton"),
+            OsString::from("run"),
+            OsString::from("/games/title.exe"),
+        ];
+        let expanded = expand_recipe("protonbuddy gamemoderun %command% --skip", &steam).unwrap();
+        assert_eq!(expanded.program, OsString::from("gamemoderun"));
+        assert_eq!(
+            expanded.args,
+            vec![
+                OsString::from("/opt/proton"),
+                OsString::from("run"),
+                OsString::from("/games/title.exe"),
+                OsString::from("--skip"),
+            ]
+        );
+
+        let passthrough = expand_recipe("protonbuddy %command%", &steam).unwrap();
+        assert_eq!(passthrough.program, OsString::from("/opt/proton"));
+        assert_eq!(
+            passthrough.args,
+            vec![OsString::from("run"), OsString::from("/games/title.exe"),]
+        );
+    }
+
+    #[test]
     fn empty_recipe_is_passthrough_of_steam_command() {
         let steam = [OsString::from("/opt/proton"), OsString::from("run")];
         let expanded = expand_recipe("", &steam).unwrap();
@@ -405,38 +532,59 @@ mod tests {
     }
 
     #[test]
-    fn choose_steam_options_prefers_wrapper_when_path_has_shim() {
+    fn steam_options_prefer_wrapper_when_resolvable() {
+        let (steam, active) = steam_options_for_recipe("gamemoderun %command%", true);
+        assert!(active);
+        assert_eq!(steam, STEAM_WRAPPER_LAUNCH_OPTIONS);
+
+        let (steam, active) = steam_options_for_recipe("gamemoderun %command%", false);
+        assert!(!active);
+        assert_eq!(steam, "gamemoderun %command%");
+    }
+
+    #[test]
+    fn install_shim_skips_when_target_is_the_shim_path() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        let bin = tmp.path().join("bin");
+        fs::create_dir_all(&bin).unwrap();
+        let binary = bin.join("protonbuddy");
+        fs::write(&binary, b"#!/bin/sh\nexit 0\n").unwrap();
+        let mut perms = fs::metadata(&binary).unwrap().permissions();
+        perms.set_mode(0o755);
+        fs::set_permissions(&binary, perms).unwrap();
+
+        let before = fs::read(&binary).unwrap();
+        let installed = install_user_shim_at(&binary, &binary).unwrap();
+        assert_eq!(installed, binary);
+        assert_eq!(fs::read(&binary).unwrap(), before);
+    }
+
+    #[test]
+    fn install_shim_writes_script_when_target_differs() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        let target = tmp.path().join("ProtonBuddy.AppImage");
+        fs::write(&target, b"appimage").unwrap();
+        let shim = tmp.path().join("local-bin").join("protonbuddy");
+
+        install_user_shim_at(&shim, &target).unwrap();
+        let script = fs::read_to_string(&shim).unwrap();
+        assert!(script.contains("#!/bin/sh"));
+        assert!(script.contains(target.to_str().unwrap()));
+        assert!(is_executable_file(&shim));
+    }
+
+    #[test]
+    fn which_finds_executable_without_mutating_process_env() {
         let tmp = tempfile::TempDir::new().unwrap();
         let bin = tmp.path().join("bin");
         fs::create_dir_all(&bin).unwrap();
         let shim = bin.join("protonbuddy");
         fs::write(&shim, "#!/bin/sh\nexit 0\n").unwrap();
-        use std::os::unix::fs::PermissionsExt;
         let mut perms = fs::metadata(&shim).unwrap().permissions();
         perms.set_mode(0o755);
         fs::set_permissions(&shim, perms).unwrap();
 
-        let old_path = std::env::var_os("PATH");
-        let old_home = std::env::var_os("HOME");
-        // SAFETY: test-only PATH/HOME mutation, restored below.
-        unsafe {
-            std::env::set_var("PATH", &bin);
-            std::env::set_var("HOME", tmp.path());
-        }
-
-        let outcome = choose_steam_launch_options("gamemoderun %command%");
-        assert!(outcome.wrapper_active);
-        assert_eq!(outcome.steam_launch_options, STEAM_WRAPPER_LAUNCH_OPTIONS);
-
-        unsafe {
-            match old_path {
-                Some(v) => std::env::set_var("PATH", v),
-                None => std::env::remove_var("PATH"),
-            }
-            match old_home {
-                Some(v) => std::env::set_var("HOME", v),
-                None => std::env::remove_var("HOME"),
-            }
-        }
+        assert_eq!(which_protonbuddy_in(bin.as_os_str()), Some(shim));
+        assert!(which_protonbuddy_in("/definitely/missing").is_none());
     }
 }

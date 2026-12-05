@@ -34,5 +34,6 @@ pub use commands::{
     test_macos_scan_games,
 };
 pub use launch_wrapper::{
-    STEAM_WRAPPER_LAUNCH_OPTIONS, install_user_shim, is_wrapper_launch_options,
+    STEAM_WRAPPER_LAUNCH_OPTIONS, editor_recipe_from_steam_options, install_user_shim,
+    is_wrapper_launch_options,
 };
