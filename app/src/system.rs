@@ -90,6 +90,7 @@ pub fn get_system_info() -> SystemInfo {
         gpu_vendor: hw.gpu.as_ref().map(|gpu| gpu.vendor.clone()),
         gpu_driver: hw.gpu.as_ref().map(|gpu| gpu.driver.clone()),
         gpu_driver_version: hw.gpu.as_ref().map(|gpu| gpu.driver_version.clone()),
+        compositor: crate::compat_facts::detect_compositor(),
     }
 }
 

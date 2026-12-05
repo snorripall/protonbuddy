@@ -25,6 +25,7 @@ pub struct PolicyContext<'a> {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct PolicyEvidence {
     pub gpu_vendor: Option<String>,
+    pub compositor: Option<String>,
     pub runtime: RuntimeEvidence,
     pub gamemode_detected: bool,
     pub mangohud_detected: bool,

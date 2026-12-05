@@ -82,6 +82,7 @@ pub fn recommend(options: &str, context: &PolicyContext<'_>) -> PolicyReport {
         issues,
         evidence: PolicyEvidence {
             gpu_vendor: context.system.gpu_vendor.clone(),
+            compositor: context.system.compositor.clone(),
             runtime: context.runtime.clone(),
             gamemode_detected: context.system.has_gamemode,
             mangohud_detected: context.system.has_mangohud,

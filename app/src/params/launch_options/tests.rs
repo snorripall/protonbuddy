@@ -74,6 +74,7 @@ fn actual_values_and_inapplicable_input_when_recognized() {
         gpu_vendor: None,
         gpu_driver: None,
         gpu_driver_version: None,
+        compositor: None,
     };
     // When
     let breakdown = super::super::breakdown_launch_options(input, &info, "arch", 123);

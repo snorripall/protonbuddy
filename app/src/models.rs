@@ -82,6 +82,8 @@ pub struct SystemInfo {
     pub gpu_vendor: Option<String>,
     pub gpu_driver: Option<String>,
     pub gpu_driver_version: Option<String>,
+    /// Local compositor/DE token (e.g. `niri`) for compat facts. Not telemetry.
+    pub compositor: Option<String>,
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Debug)]
