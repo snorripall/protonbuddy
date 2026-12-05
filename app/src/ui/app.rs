@@ -14,6 +14,7 @@ mod navigation;
 mod persistence;
 mod settings_view;
 mod startup;
+mod update_prompt;
 pub use startup::run;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -36,6 +37,10 @@ pub struct AppView {
     settings_loaded: bool,
     persistence: crate::ui::settings::SettingsPersistence,
     report_status: Option<String>,
+    /// Status line for automatic / manual update checks (Settings + dialogs).
+    update_status: Option<String>,
+    /// Ensures the post-consent startup check runs at most once per session.
+    update_check_started: bool,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -77,6 +82,8 @@ impl AppView {
             settings_loaded: false,
             persistence: crate::ui::settings::SettingsPersistence::default(),
             report_status: None,
+            update_status: None,
+            update_check_started: false,
             _subscriptions,
         };
         view.load_settings(window, cx);

@@ -62,6 +62,39 @@ impl AppView {
                         ),
                 )
                 .child(
+                    Switch::new("check-for-updates-toggle")
+                        .label("Check for updates on startup")
+                        .checked(self.settings.check_for_updates)
+                        .disabled(!self.settings_loaded)
+                        .on_click(cx.listener(|this, value: &bool, _, cx| {
+                            this.set_check_for_updates(*value, cx);
+                        })),
+                )
+                .child(
+                    div()
+                        .text_sm()
+                        .text_color(muted)
+                        .child(
+                            "Looks for newer GitHub Releases after launch. AppImage installs can download a verified update after you choose Update; package installs open the release page only.",
+                        ),
+                )
+                .child(
+                    Button::new("check-for-updates-now")
+                        .label("Check now")
+                        .disabled(!self.settings_loaded)
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.check_for_updates_now(window, cx);
+                        })),
+                )
+                .when_some(self.update_status.clone(), |this, status| {
+                    this.child(
+                        div()
+                            .text_sm()
+                            .text_color(muted)
+                            .child(status),
+                    )
+                })
+                .child(
                     Button::new("report-problem")
                         .label("Report a problem")
                         .disabled(!self.settings_loaded)
