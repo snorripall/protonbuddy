@@ -97,7 +97,8 @@ Rules:
 
 1. Point the user at the Actions run for “Linux release” on tag `v${V}`.
 2. When the workflow finishes, the GitHub Release for `v${V}` should include packages plus notes generated from commits since the previous `v*` tag (with any committed `docs/releases/<VERSION>.md` prepended).
-3. Report: version, tag, commit SHA, Actions URL, and (when available) the Release URL.
+3. Confirm the Release matches `docs/releases/update-contract.md`: versioned `ProtonBuddy-${V}-x86_64.AppImage`, matching `.sha256`, `SHA256SUMS`, plus stable `ProtonBuddy-x86_64.AppImage` for humans. The in-app updater selects the **versioned** AppImage and digest, not the stable Latest name.
+4. Report: version, tag, commit SHA, Actions URL, and (when available) the Release URL.
 
 ## Failure / abort cases
 

@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Keep checksum sidecars and SHA256SUMS on every Release. The AppImage updater
+# selects the versioned AppImage + digest (see docs/releases/update-contract.md).
+# Do not replace that full-file path with zsync/signing-only metadata.
+root=$(cd "$(dirname "$0")/.." && pwd)
 tag="v$VERSION"
 revision=$(git rev-parse HEAD)
 native_version=${VERSION//-/\~}
@@ -9,7 +13,7 @@ appimage="ProtonBuddy-$VERSION-x86_64.AppImage"
 deb="protonbuddy_${native_version}-1_amd64.deb"
 rpm="protonbuddy-${native_version}-1.x86_64.rpm"
 snap="protonbuddy_${VERSION}_amd64.snap"
-(cd dist/alpha && sha256sum --strict -c SHA256SUMS "$appimage.sha256")
+bash "$root/scripts/assert-update-assets.sh" "$VERSION" dist/alpha
 
 # GitHub rewrites tildes in asset names. Stage its actual filenames and checksums
 # without changing the packages' local output names or internal versions.
@@ -18,6 +22,7 @@ for asset in "$appimage" "$appimage.sha256" "$deb" "$rpm" "$snap" PKGBUILD proto
     ln -- "dist/alpha/$asset" "dist/github/${asset//\~/.}"
 done
 (cd dist/github && sha256sum *.AppImage *.deb *.rpm *.snap PKGBUILD protonbuddy-bin.SRCINFO > SHA256SUMS)
+bash "$root/scripts/assert-update-assets.sh" "$VERSION" dist/github
 assets=(
     "dist/github/$appimage" "dist/github/$appimage.sha256"
     "dist/github/${deb//\~/.}" "dist/github/${rpm//\~/.}" "dist/github/$snap"
@@ -30,6 +35,12 @@ for pair in "$appimage:ProtonBuddy-x86_64.AppImage" \
     (cd dist/latest && sha256sum -- "$stable" > "$stable.sha256")
     assets+=("dist/latest/$stable" "dist/latest/$stable.sha256")
 done
+
+# Stable Latest AppImage is for humans/website only; still require its sidecar.
+if [[ ! -s dist/latest/ProtonBuddy-x86_64.AppImage.sha256 ]]; then
+    printf 'Missing stable AppImage checksum sidecar\n' >&2
+    exit 1
+fi
 
 # Tags are created manually; the Action only publishes for an existing tag.
 tag_ref="refs/tags/$tag"
