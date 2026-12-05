@@ -8,6 +8,8 @@ fn test_default_settings() {
     assert!(defaults.scan_on_startup);
     assert_eq!(defaults.proton_prefix, "");
     assert_eq!(defaults.update_interval_mins, 24 * 60);
+    assert!(defaults.check_for_updates);
+    assert_eq!(defaults.skipped_update_version, None);
     assert_eq!(defaults.telemetry_consent, None);
     assert_eq!(defaults.crash_report_consent, None);
     assert_eq!(defaults.api_endpoint, "https://api.protonbuddy.app");
@@ -95,6 +97,8 @@ fn test_round_trip() {
         scan_on_startup: false,
         proton_prefix: "/custom/path".to_string(),
         update_interval_mins: 60,
+        check_for_updates: false,
+        skipped_update_version: Some("0.2.0-alpha.1".to_string()),
         telemetry_consent: Some(true),
         crash_report_consent: Some(true),
         api_endpoint: "https://api.protonbuddy.app".to_string(),
@@ -105,6 +109,11 @@ fn test_round_trip() {
     save_to(&path, &settings).unwrap();
     let loaded = load_from(&path);
     assert_eq!(loaded, settings);
+    assert!(!loaded.check_for_updates);
+    assert_eq!(
+        loaded.skipped_update_version.as_deref(),
+        Some("0.2.0-alpha.1")
+    );
     assert!(loaded.telemetry_enabled());
     assert!(loaded.crash_report_enabled());
     assert!(!loaded.should_prompt_consent());
@@ -143,6 +152,8 @@ fn test_missing_telemetry_fields_use_defaults() {
     assert!(loaded.dark_mode);
     assert!(loaded.scan_on_startup); // default
     assert_eq!(loaded.update_interval_mins, 24 * 60); // default
+    assert!(loaded.check_for_updates); // default true (not false via bare serde default)
+    assert_eq!(loaded.skipped_update_version, None);
     assert_eq!(loaded.telemetry_consent, None);
     assert_eq!(loaded.crash_report_consent, None);
     assert_eq!(loaded.api_endpoint, "https://api.protonbuddy.app");
@@ -187,6 +198,38 @@ fn test_partial_file_uses_defaults_for_missing_fields() {
     assert!(loaded.dark_mode);
     assert!(loaded.scan_on_startup); // default
     assert_eq!(loaded.update_interval_mins, 24 * 60); // default
+    assert!(loaded.check_for_updates);
+    assert_eq!(loaded.skipped_update_version, None);
+}
+
+#[test]
+fn test_update_skip_fields_round_trip_and_independence() {
+    let tmp = TempDir::new().unwrap();
+    let path = tmp.path().join("settings.json");
+
+    // Given app-update prefs that must not touch library refresh interval.
+    let settings = AppSettings {
+        update_interval_mins: 90,
+        check_for_updates: false,
+        skipped_update_version: Some("1.0.0".to_string()),
+        ..AppSettings::default()
+    };
+    save_to(&path, &settings).unwrap();
+    let loaded = load_from(&path);
+    assert_eq!(loaded.update_interval_mins, 90);
+    assert!(!loaded.check_for_updates);
+    assert_eq!(loaded.skipped_update_version.as_deref(), Some("1.0.0"));
+
+    // Clearing the skip must leave the toggle and interval alone.
+    let cleared = AppSettings {
+        skipped_update_version: None,
+        ..loaded
+    };
+    save_to(&path, &cleared).unwrap();
+    let reloaded = load_from(&path);
+    assert_eq!(reloaded.update_interval_mins, 90);
+    assert!(!reloaded.check_for_updates);
+    assert_eq!(reloaded.skipped_update_version, None);
 }
 
 mod choices;

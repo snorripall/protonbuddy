@@ -55,6 +55,48 @@ fn malformed_advanced_endpoints_are_rejected_when_saved() {
 }
 
 #[test]
+fn skipped_update_version_rejects_empty_leading_v_and_path_like_labels() {
+    let temp = TempDir::new().unwrap();
+    for version in [
+        "",
+        "v0.1.2",
+        "V0.1.2",
+        "0.1.2\n",
+        "0.1 2",
+        "../0.1.2",
+        "0.1.2/evil",
+        "0.1.2\\evil",
+        "user@0.1.2",
+    ] {
+        let settings = AppSettings {
+            skipped_update_version: Some(version.to_owned()),
+            ..AppSettings::default()
+        };
+        let result = save_to(&temp.path().join("settings.json"), &settings);
+        assert_eq!(
+            result,
+            Err(SettingsError::InvalidSkippedUpdateVersion),
+            "{version:?}"
+        );
+    }
+}
+
+#[test]
+fn skipped_update_version_accepts_semver_like_labels() {
+    let temp = TempDir::new().unwrap();
+    for version in ["0.1.2", "0.1.0-alpha.1", "1.0.0+build.7", "0.1.0_rc1"] {
+        let path = temp.path().join("settings.json");
+        let settings = AppSettings {
+            skipped_update_version: Some(version.to_owned()),
+            check_for_updates: true,
+            ..AppSettings::default()
+        };
+        assert_eq!(save_to(&path, &settings).unwrap(), SaveOutcome::Saved);
+        assert_eq!(load_checked(&path).unwrap(), settings);
+    }
+}
+
+#[test]
 fn valid_advanced_endpoints_roundtrip_when_explicitly_saved() {
     // Given HTTPS and owned-loopback endpoints, without contacting them.
     let temp = TempDir::new().unwrap();
