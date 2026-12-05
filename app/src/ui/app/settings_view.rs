@@ -1,14 +1,20 @@
 use super::AppView;
 use gpui::{Context, div, prelude::*, px};
-use gpui_component::{ActiveTheme, Disableable, button::Button, switch::Switch};
+use gpui_component::{
+    ActiveTheme, Disableable, Sizable,
+    button::{Button, ButtonVariants},
+    switch::Switch,
+};
 
 impl AppView {
     pub(super) fn render_settings_placeholder(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        div().flex_1().min_w_0().p_4().child(
+        let muted = cx.theme().muted_foreground;
+        div().flex_1().min_w_0().h_full().p_4().child(
             div()
                 .flex()
                 .flex_col()
                 .gap_4()
+                .h_full()
                 .child(
                     div()
                         .h(px(48.))
@@ -50,7 +56,7 @@ impl AppView {
                 .child(
                     div()
                         .text_sm()
-                        .text_color(cx.theme().muted_foreground)
+                        .text_color(muted)
                         .child(
                             "Crash reports are separate from launch-option telemetry. When enabled, reports may include app version, OS/GPU summary, and a redacted log excerpt. Uploads use a silent install credential—no account.",
                         ),
@@ -67,15 +73,60 @@ impl AppView {
                     this.child(
                         div()
                             .text_sm()
-                            .text_color(cx.theme().muted_foreground)
+                            .text_color(muted)
                             .child(status),
                     )
                 })
                 .child(
                     div()
                         .text_sm()
-                        .text_color(cx.theme().muted_foreground)
+                        .text_color(muted)
                         .child(self.persistence.message()),
+                )
+                .child(
+                    div()
+                        .mt_auto()
+                        .pt_6()
+                        .flex()
+                        .flex_col()
+                        .gap_1()
+                        .child(
+                            div()
+                                .text_sm()
+                                .text_color(muted)
+                                .child(
+                                    "Community recommendation data from ProtonDB by bdefore, licensed under ODbL.",
+                                ),
+                        )
+                        .child(
+                            div()
+                                .flex()
+                                .flex_wrap()
+                                .items_center()
+                                .gap_2()
+                                .child(
+                                    Button::new("credit-protondb")
+                                        .ghost()
+                                        .small()
+                                        .label("ProtonDB")
+                                        .text_color(muted)
+                                        .on_click(cx.listener(|_, _, _, cx| {
+                                            cx.open_url("https://www.protondb.com/");
+                                        })),
+                                )
+                                .child(
+                                    Button::new("credit-protondb-data")
+                                        .ghost()
+                                        .small()
+                                        .label("protondb-data")
+                                        .text_color(muted)
+                                        .on_click(cx.listener(|_, _, _, cx| {
+                                            cx.open_url(
+                                                "https://github.com/bdefore/protondb-data",
+                                            );
+                                        })),
+                                ),
+                        ),
                 ),
         )
     }
