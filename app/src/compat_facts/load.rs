@@ -47,6 +47,7 @@ pub fn load_fact_pack() -> FactPack {
             warn!(error = %err, "Bundled compat facts failed to parse; using empty pack");
             FactPack {
                 schema_version: SCHEMA_VERSION,
+                notes: None,
                 facts: Vec::new(),
             }
         })
