@@ -50,7 +50,14 @@ pub fn run() {
                     ..Default::default()
                 },
                 |window, cx| {
-                    window.set_window_title("Proton Buddy");
+                    // `DEV - ` matches niri window-rule → automation workspace,
+                    // open-focused false (agent GUI without stealing focus).
+                    let title = if std::env::var_os("AUTOMATION_AGENT").is_some() {
+                        "DEV - Proton Buddy"
+                    } else {
+                        "Proton Buddy"
+                    };
+                    window.set_window_title(title);
                     let view = cx.new(|cx| AppView::new(window, cx));
                     cx.new(|cx| Root::new(view, window, cx))
                 },
@@ -60,6 +67,9 @@ pub fn run() {
                 return;
             }
 
-            cx.activate(true);
+            // Agents set AUTOMATION_AGENT=1; do not activate/steal focus.
+            if std::env::var_os("AUTOMATION_AGENT").is_none() {
+                cx.activate(true);
+            }
         });
 }
