@@ -13,6 +13,11 @@ pub(super) fn validate_changes(
     if !endpoint_valid(&settings.telemetry_endpoint) || !endpoint_valid(&settings.api_endpoint) {
         return Err(SettingsError::InvalidEndpoint);
     }
+    if let Some(version) = &settings.skipped_update_version
+        && !skipped_update_version_valid(version)
+    {
+        return Err(SettingsError::InvalidSkippedUpdateVersion);
+    }
     if let Some(root) = &settings.selected_steam_root {
         let unchanged =
             previous.is_some_and(|saved| saved.selected_steam_root.as_ref() == Some(root));
@@ -61,6 +66,24 @@ pub(super) fn validate_changes(
 
 pub(crate) fn pfx_valid(path: &Path) -> bool {
     absolute_path(path) && std::fs::read_dir(path.join("drive_c")).is_ok()
+}
+
+/// Accept labels like `0.1.2` or `0.1.0-alpha.1` — never a leading `v`, paths, or whitespace.
+fn skipped_update_version_valid(version: &str) -> bool {
+    if version.is_empty()
+        || version.starts_with('v')
+        || version.starts_with('V')
+        || !version.is_ascii()
+        || version
+            .bytes()
+            .any(|b| b.is_ascii_control() || b.is_ascii_whitespace())
+        || version.contains(['/', '\\', '@', '?', '#', ':'])
+    {
+        return false;
+    }
+    version
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'+' | b'_'))
 }
 
 fn endpoint_valid(endpoint: &str) -> bool {

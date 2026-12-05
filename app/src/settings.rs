@@ -27,8 +27,15 @@ pub struct AppSettings {
     pub scan_on_startup: bool,
     #[serde(default = "default_proton_prefix")]
     pub proton_prefix: String,
+    /// Interval for Steam library / game-data refresh polling — not app auto-update.
     #[serde(default = "default_update_interval_mins")]
     pub update_interval_mins: u32,
+    /// When false, the app skips GitHub Releases update checks at startup.
+    #[serde(default = "default_check_for_updates")]
+    pub check_for_updates: bool,
+    /// Semver (without leading `v`) the user chose to skip until a newer release appears.
+    #[serde(default)]
+    pub skipped_update_version: Option<String>,
     #[serde(default)]
     pub telemetry_consent: Option<bool>,
     /// Separate opt-in for crash/bug report uploads (not launch-option telemetry).
@@ -65,6 +72,8 @@ impl Default for AppSettings {
             scan_on_startup: true,
             proton_prefix: default_proton_prefix(),
             update_interval_mins: default_update_interval_mins(),
+            check_for_updates: default_check_for_updates(),
+            skipped_update_version: None,
             telemetry_consent: None,
             crash_report_consent: None,
             handled_crash_dumps: Vec::new(),
@@ -136,6 +145,10 @@ fn default_proton_prefix() -> String {
 
 fn default_update_interval_mins() -> u32 {
     24 * 60
+}
+
+fn default_check_for_updates() -> bool {
+    true
 }
 
 fn default_api_endpoint() -> String {

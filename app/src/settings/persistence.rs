@@ -13,6 +13,7 @@ pub enum SettingsError {
     InvalidSelectedRoot,
     InvalidOverride,
     InvalidEndpoint,
+    InvalidSkippedUpdateVersion,
     MalformedJson,
     Io { kind: String },
 }
@@ -25,6 +26,9 @@ impl std::fmt::Display for SettingsError {
             Self::InvalidOverride => "Choose a registered game and its readable pfx directory.",
             Self::InvalidEndpoint => {
                 "Use an HTTPS endpoint, or HTTP on loopback, without credentials."
+            }
+            Self::InvalidSkippedUpdateVersion => {
+                "Skipped update version must be a non-empty semver-like label without a leading v."
             }
             Self::MalformedJson => "Settings JSON is malformed; the existing file was retained.",
             Self::Io { .. } => "Settings could not be read or saved. Check directory permissions.",
