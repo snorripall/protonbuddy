@@ -6,14 +6,14 @@ use gpui_component::theme::{Theme, ThemeMode};
 pub fn apply(mode: ThemeMode, window: &mut Window, cx: &mut App) {
     Theme::change(mode, Some(window), cx);
     let theme = Theme::global_mut(cx);
-    // Emerald matches the crisp pixel-heart brand (#24c746 / deep #0f6028).
+    // Emerald matches site + crisp pixel-heart brand (#00ff9d / outline #00391f).
     let (canvas, well, panel, elevated, border, ink, muted, green, cyan) = match mode {
         ThemeMode::Dark => (
-            0x101114, 0x0b0d0f, 0x1a1b1f, 0x25272b, 0x303338, 0xe3e2e6, 0xb9cbbc, 0x24c746,
+            0x101114, 0x0b0d0f, 0x1a1b1f, 0x25272b, 0x303338, 0xe3e2e6, 0xb9cbbc, 0x00ff9d,
             0x00e5ff,
         ),
         ThemeMode::Light => (
-            0xf0f2f1, 0xe6eae8, 0xffffff, 0xe0e6e3, 0xc4cec8, 0x17221d, 0x4d6256, 0x0f6028,
+            0xf0f2f1, 0xe6eae8, 0xffffff, 0xe0e6e3, 0xc4cec8, 0x17221d, 0x4d6256, 0x006d40,
             0x006b7a,
         ),
     };
@@ -29,13 +29,13 @@ pub fn apply(mode: ThemeMode, window: &mut Window, cx: &mut App) {
     theme.sidebar_accent_foreground = rgb(green).into();
     theme.primary = rgb(green).into();
     theme.primary_foreground = rgb(match mode {
-        ThemeMode::Dark => 0x0a2814,
+        ThemeMode::Dark => 0x002110,
         ThemeMode::Light => 0xffffff,
     })
     .into();
     theme.primary_hover = rgb(match mode {
-        ThemeMode::Dark => 0x3dd65c,
-        ThemeMode::Light => 0x0a4a1e,
+        ThemeMode::Dark => 0x56ffa8,
+        ThemeMode::Light => 0x00522f,
     })
     .into();
     theme.primary_active = theme.primary_hover;
