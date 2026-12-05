@@ -1,5 +1,6 @@
 {
   "schema_version": 1,
+  "notes": "v1: bundled JSON (and optional XDG override). Later: serve this curated pack from protonbuddy-api so facts refresh without an app release; desktop keeps local matching + optional disk cache.",
   "facts": [
     {
       "id": "niri-requires-xwayland-satellite",

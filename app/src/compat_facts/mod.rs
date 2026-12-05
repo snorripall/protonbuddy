@@ -1,9 +1,15 @@
 //! Curated compositor / tool compatibility facts.
 //!
-//! Facts are shipped in `app/data/compat_facts.json` (or replaced by
-//! `$XDG_DATA_HOME/protonbuddy/compat_facts.json`). Matching uses **local**
-//! host context already collected for the desktop app (`SystemInfo.compositor`,
-//! GPU vendor, distro). Nothing here adds anonymous telemetry fields.
+//! **v1 distribution:** facts ship as bundled JSON
+//! (`app/data/compat_facts.json`, optional
+//! `$XDG_DATA_HOME/protonbuddy/compat_facts.json` override). **Later:** move
+//! the curated pack behind protonbuddy-api (refreshable, same schema) so the
+//! desktop stops needing an app release for fact updates; keep local matching
+//! and the optional on-disk cache/override path.
+//!
+//! Matching uses **local** host context already collected for the desktop app
+//! (`SystemInfo.compositor`, GPU vendor, distro). Nothing here adds anonymous
+//! telemetry fields.
 //!
 //! Warnings are display-only: Optimize and game-config UI surface them; Steam
 //! launch strings are never rewritten from fact matches.

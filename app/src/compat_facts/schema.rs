@@ -117,6 +117,9 @@ pub struct CompatFact {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FactPack {
     pub schema_version: u32,
+    /// Human note for pack maintainers (ignored by matching).
+    #[serde(default)]
+    pub notes: Option<String>,
     pub facts: Vec<CompatFact>,
 }
 
