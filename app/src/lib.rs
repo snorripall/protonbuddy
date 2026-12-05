@@ -35,5 +35,5 @@ pub use commands::{
 };
 pub use launch_wrapper::{
     STEAM_WRAPPER_LAUNCH_OPTIONS, editor_recipe_from_steam_options, install_user_shim,
-    is_wrapper_launch_options,
+    is_wrapper_launch_options, strip_self_wrappers_from_recipe,
 };

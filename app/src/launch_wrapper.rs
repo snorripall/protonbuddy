@@ -34,6 +34,53 @@ pub fn editor_recipe_from_steam_options(steam_options: &str) -> &str {
     }
 }
 
+/// Drop `protonbuddy` / `protonbuddy-cli` wrapper tokens from literal launch text.
+///
+/// Other tokens keep their original spelling and relative spacing. Used so the
+/// editor's retained command stays in sync with wrapper rows after load.
+pub fn strip_self_wrappers_from_recipe(recipe: &str) -> String {
+    let recipe = editor_recipe_from_steam_options(recipe);
+    let parsed = LaunchText::parse(recipe);
+    if !parsed.issues().is_empty() {
+        return recipe.to_string();
+    }
+
+    let mut spans: Vec<_> = parsed
+        .tokens()
+        .iter()
+        .filter_map(|token| match &token.kind {
+            TokenKind::Wrapper(name) if is_self_wrapper_name(OsStr::new(name)) => {
+                Some(token.span.clone())
+            }
+            _ => None,
+        })
+        .collect();
+    if spans.is_empty() {
+        return recipe.to_string();
+    }
+
+    spans.sort_by_key(|span| span.start);
+    let mut out = recipe.to_string();
+    for span in spans.into_iter().rev() {
+        let mut start = span.start;
+        let mut end = span.end;
+        let bytes = out.as_bytes();
+        if end < bytes.len() && matches!(bytes[end], b' ' | b'\t') {
+            end += 1;
+        } else if start > 0 && matches!(bytes[start - 1], b' ' | b'\t') {
+            start -= 1;
+        }
+        out.replace_range(start..end, "");
+    }
+
+    let trimmed = out.trim();
+    if trimmed.is_empty() {
+        "%command%".to_string()
+    } else {
+        trimmed.to_string()
+    }
+}
+
 /// Whether this process invocation should expand a stored recipe and exec.
 ///
 /// Steam sets `SteamAppId` / `SteamGameId` when launching a title. Known CLI
@@ -436,6 +483,25 @@ mod tests {
         assert_eq!(
             editor_recipe_from_steam_options("gamemoderun %command%"),
             "gamemoderun %command%"
+        );
+    }
+
+    #[test]
+    fn strip_self_wrappers_keeps_other_literal_tokens() {
+        assert_eq!(
+            strip_self_wrappers_from_recipe("protonbuddy gamemoderun %command% --skip"),
+            "gamemoderun %command% --skip"
+        );
+        assert_eq!(
+            strip_self_wrappers_from_recipe("protonbuddy %command%"),
+            "%command%"
+        );
+        let steam =
+            r#"DXVK_CONFIG="dxgi.maxFrameRate = 60" /usr/bin/gamemoderun %command% --label "$1""#;
+        assert_eq!(strip_self_wrappers_from_recipe(steam), steam);
+        assert_eq!(
+            strip_self_wrappers_from_recipe("FOO=1 /usr/bin/protonbuddy-cli mangohud %command%"),
+            "FOO=1 mangohud %command%"
         );
     }
 
