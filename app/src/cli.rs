@@ -75,11 +75,19 @@ enum Commands {
 }
 
 fn truncate(s: &str, max: usize) -> String {
-    if s.len() <= max {
-        s.to_string()
-    } else {
-        format!("{}...", &s[..max.saturating_sub(3)])
+    if s.chars().count() <= max {
+        return s.to_string();
     }
+    let keep = max.saturating_sub(3);
+    let mut end = 0;
+    for (i, (byte_idx, _)) in s.char_indices().enumerate() {
+        if i == keep {
+            end = byte_idx;
+            break;
+        }
+        end = s.len();
+    }
+    format!("{}...", &s[..end])
 }
 
 fn human_size(size: Option<u64>) -> String {
