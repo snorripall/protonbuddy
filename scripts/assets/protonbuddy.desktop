@@ -4,5 +4,6 @@ Name=Proton Buddy
 Comment=Manage Steam game launch options and upscalers
 Exec=protonbuddy
 Icon=protonbuddy
+StartupWMClass=app.protonbuddy.ProtonBuddy
 Categories=Game;
 Terminal=false

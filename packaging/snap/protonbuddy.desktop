@@ -4,5 +4,6 @@ Name=Proton Buddy
 Comment=Optimize Linux Steam games
 Exec=protonbuddy
 Icon=protonbuddy
+StartupWMClass=app.protonbuddy.ProtonBuddy
 Terminal=false
 Categories=Game;

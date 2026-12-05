@@ -69,7 +69,7 @@ fn open_main_window(cx: &mut App) -> anyhow::Result<WindowHandle<Root>> {
         gpui::WindowOptions {
             window_bounds: Some(gpui::WindowBounds::Windowed(bounds)),
             focus: !agent,
-            app_id: Some("dev.softorio.ProtonBuddy".into()),
+            app_id: Some("app.protonbuddy.ProtonBuddy".into()),
             ..Default::default()
         },
         |window, cx| {
