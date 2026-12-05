@@ -71,6 +71,11 @@ impl AppView {
         self.persist_settings(cx);
     }
 
+    /// Persist current settings after in-memory crash-dialog updates.
+    pub(super) fn persist_settings_now(&mut self, cx: &mut Context<Self>) {
+        self.persist_settings(cx);
+    }
+
     #[cfg(feature = "telemetry")]
     pub(super) fn submit_pending_crash_report(&mut self, cx: &mut Context<Self>) {
         if !self.settings.crash_report_enabled() {

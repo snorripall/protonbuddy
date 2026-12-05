@@ -14,6 +14,13 @@ written under `$XDG_DATA_HOME/protonbuddy/` without contacting the network:
 - **Share anonymized telemetry** — launch-option / recommendation donation.
 - **Allow crash and bug reports** — crash dumps and “Report a problem”.
 
+The post-crash “Send crash report?” dialog appears at most **once per dump**.
+Dismissing (**Not now** / **No thanks**) or sending (**Send report**) stores that
+dump’s identity (`name:mtime:len`) in `handled_crash_dumps` inside settings so
+the same file will not prompt again. A later panic creates a new dump and can
+prompt again. A global opt-out (`crash_report_consent: false`) suppresses the
+dialog entirely.
+
 Enabling either consent does **not** create an account. When a consented upload
 first needs a token, the app silently enrolls this install via
 `POST /v2/contributors` (`ingest-v1`) and stores the Bearer upload token locally.

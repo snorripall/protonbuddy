@@ -113,6 +113,35 @@ pub fn pending_crashes() -> Vec<PathBuf> {
     entries
 }
 
+/// Stable identity for a crash dump: `name:mtime_secs:len`.
+///
+/// Used so the post-crash consent dialog can treat a dump as handled after
+/// "Not now" / "Send report" without relying on global consent alone.
+pub fn crash_dump_id(path: &Path) -> Option<String> {
+    let name = path.file_name()?.to_str()?;
+    let meta = fs::metadata(path).ok()?;
+    let mtime = meta
+        .modified()
+        .ok()?
+        .duration_since(UNIX_EPOCH)
+        .ok()?
+        .as_secs();
+    Some(format!("{name}:{mtime}:{}", meta.len()))
+}
+
+/// Newest pending crash that is not in `handled_ids` (newest first scan).
+pub fn newest_unhandled_crash(handled_ids: &[String]) -> Option<(PathBuf, String)> {
+    for path in pending_crashes() {
+        let Some(id) = crash_dump_id(&path) else {
+            continue;
+        };
+        if !handled_ids.iter().any(|h| h == &id) {
+            return Some((path, id));
+        }
+    }
+    None
+}
+
 /// Read the newest crash dump, if any.
 pub fn latest_crash_text() -> Option<(PathBuf, String)> {
     let path = pending_crashes().into_iter().next()?;
@@ -214,6 +243,47 @@ mod tests {
         assert_eq!(pending.len(), 2);
         assert!(pending[0].ends_with("crash-200.txt"));
         assert!(pending[1].ends_with("crash-100.txt"));
+        unsafe {
+            std::env::remove_var("XDG_DATA_HOME");
+        }
+    }
+
+    #[test]
+    fn crash_dump_id_includes_name_mtime_and_len() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        let path = tmp.path().join("crash-42.txt");
+        fs::write(&path, b"panic").unwrap();
+        let id = crash_dump_id(&path).expect("id");
+        assert!(id.starts_with("crash-42.txt:"), "{id}");
+        assert!(id.ends_with(":5"), "{id}");
+    }
+
+    #[test]
+    fn newest_unhandled_crash_skips_handled_ids() {
+        let _guard = TEST_XDG_LOCK.lock().unwrap();
+        let tmp = tempfile::TempDir::new().unwrap();
+        unsafe {
+            std::env::set_var("XDG_DATA_HOME", tmp.path());
+        }
+        let dir = crashes_dir();
+        fs::create_dir_all(&dir).unwrap();
+        let older = dir.join("crash-100.txt");
+        let newer = dir.join("crash-200.txt");
+        fs::write(&older, "older").unwrap();
+        fs::write(&newer, "newer").unwrap();
+
+        let newer_id = crash_dump_id(&newer).unwrap();
+        let older_id = crash_dump_id(&older).unwrap();
+
+        let (path, id) = newest_unhandled_crash(&[]).unwrap();
+        assert_eq!(path, newer);
+        assert_eq!(id, newer_id);
+
+        let (path, id) = newest_unhandled_crash(&[newer_id.clone()]).unwrap();
+        assert_eq!(path, older);
+        assert_eq!(id, older_id);
+
+        assert!(newest_unhandled_crash(&[newer_id, older_id]).is_none());
         unsafe {
             std::env::remove_var("XDG_DATA_HOME");
         }
