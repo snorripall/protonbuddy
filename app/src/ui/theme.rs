@@ -6,7 +6,7 @@ use gpui_component::theme::{Theme, ThemeMode};
 pub fn apply(mode: ThemeMode, window: &mut Window, cx: &mut App) {
     Theme::change(mode, Some(window), cx);
     let theme = Theme::global_mut(cx);
-    // Emerald matches site + crisp pixel-heart brand (#00ff9d / outline #00391f).
+    // Emerald matches site + crisp pixel-heart brand (border #00ff9d / fill #00663f).
     let (canvas, well, panel, elevated, border, ink, muted, green, cyan) = match mode {
         ThemeMode::Dark => (
             0x101114, 0x0b0d0f, 0x1a1b1f, 0x25272b, 0x303338, 0xe3e2e6, 0xb9cbbc, 0x00ff9d,
