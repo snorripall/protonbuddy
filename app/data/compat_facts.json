@@ -1,0 +1,118 @@
+{
+  "schema_version": 1,
+  "facts": [
+    {
+      "id": "niri-requires-xwayland-satellite",
+      "subject": "xwayland-satellite",
+      "context": { "kind": "compositor", "id": "niri" },
+      "relation": "requires",
+      "summary": "Niri does not integrate Xwayland itself. Install xwayland-satellite (≥0.7) so niri can export $DISPLAY and run Steam and other X11 clients.",
+      "match": "context",
+      "evidence": {
+        "kind": "url",
+        "note": "Official niri Xwayland page: seamless xwayland-satellite integration since 25.08; FAQ explains why built-in Xwayland is avoided.",
+        "url": "https://niri-wm.github.io/niri/Xwayland.html",
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "niri-steam-needs-x11-bridge",
+      "subject": "steam",
+      "context": { "kind": "compositor", "id": "niri" },
+      "relation": "requires",
+      "summary": "Steam on niri fails with “Unable to open a connection to X” unless an X11 bridge (xwayland-satellite) is available.",
+      "match": "context",
+      "evidence": {
+        "kind": "url",
+        "note": "Valve steam-for-linux #12549 (Niri): installing xwayland-satellite and restarting niri fixed Steam launch.",
+        "url": "https://github.com/ValveSoftware/steam-for-linux/issues/12549",
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "niri-x11-absolute-positioning",
+      "subject": "x11",
+      "context": { "kind": "compositor", "id": "niri" },
+      "relation": "degraded",
+      "summary": "X11 apps that place windows or bars at absolute screen coordinates misbehave under xwayland-satellite and need a nested compositor (labwc, rootful Xwayland, cage, or gamescope).",
+      "match": "context",
+      "evidence": {
+        "kind": "url",
+        "note": "niri Xwayland wiki: xwayland-satellite works for Steam/games/Discord, but coordinate-sensitive X11 clients need nesting.",
+        "url": "https://niri-wm.github.io/niri/Xwayland.html",
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "niri-steamlink-x11-capture",
+      "subject": "steamlink",
+      "context": { "kind": "compositor", "id": "niri" },
+      "relation": "degraded",
+      "summary": "Steam Link / Remote Play often depends on X11-friendly capture. On Wayland hosts (including niri), desktop capture can black-frame unless PipeWire capture works; native-Wayland Proton games are especially prone to black video.",
+      "match": "context",
+      "evidence": {
+        "kind": "url",
+        "note": "steam-for-linux #13578: PROTON_ENABLE_WAYLAND=1 → black Remote Play; Xwayland path streams. Broader Wayland streaming issues in #6148 / #13585.",
+        "url": "https://github.com/ValveSoftware/steam-for-linux/issues/13578",
+        "confidence": "moderate"
+      }
+    },
+    {
+      "id": "niri-proton-wayland-remote-play",
+      "subject": "PROTON_ENABLE_WAYLAND",
+      "context": { "kind": "compositor", "id": "niri" },
+      "relation": "incompatible",
+      "summary": "PROTON_ENABLE_WAYLAND=1 can break Steam Link / Remote Play video (black frame) because overlay/X11 capture cannot read a Wayland-native game surface.",
+      "match": "subject",
+      "evidence": {
+        "kind": "url",
+        "note": "steam-for-linux #13578 documents black Remote Play for native-Wayland Proton; workaround is PROTON_ENABLE_WAYLAND=0 for streaming sessions.",
+        "url": "https://github.com/ValveSoftware/steam-for-linux/issues/13578",
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "niri-gamemoderun-session",
+      "subject": "gamemoderun",
+      "context": { "kind": "compositor", "id": "niri" },
+      "relation": "degraded",
+      "summary": "gamemoderun is not reliably optimal on niri unless the session is started with niri-session (proper D-Bus/systemd user session). Manual niri launches have left GameMode failing while Sway worked.",
+      "match": "subject",
+      "evidence": {
+        "kind": "url",
+        "note": "niri-wm/niri #2118: gamemoded -t failed under niri until switching from `niri --session` to `niri-session`; also ensure membership in the gamemode group.",
+        "url": "https://github.com/niri-wm/niri/issues/2118",
+        "confidence": "moderate"
+      }
+    },
+    {
+      "id": "niri-fullscreen-games-gamescope",
+      "subject": "gamescope",
+      "context": { "kind": "compositor", "id": "niri" },
+      "relation": "preferred",
+      "summary": "Fullscreen games on niri (Linux-native and Wine) often misbehave in a non-stacking compositor; niri docs prefer gamescope wrappers for a stable fullscreen path.",
+      "match": "context",
+      "evidence": {
+        "kind": "url",
+        "note": "niri Application Issues → Fullscreen games recommends gamescope launch options for Steam.",
+        "url": "https://github.com/niri-wm/niri/blob/main/docs/wiki/Application-Issues.md",
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "niri-nvidia-xwayland-perf",
+      "subject": "x11",
+      "context": { "kind": "compositor", "id": "niri" },
+      "also": [{ "kind": "gpu", "id": "nvidia" }],
+      "relation": "degraded",
+      "summary": "On NVIDIA + niri, Xwayland/xwayland-satellite games have reported severe input lag and capped FPS with triple buffering; disabling triple buffering improved playability in reports.",
+      "match": "context",
+      "evidence": {
+        "kind": "url",
+        "note": "xwayland-satellite #192 (Wayland compositor: Niri): triple buffering caused huge lag / ~61 FPS lock; without it lag cleared. Windowing quirks remained.",
+        "url": "https://github.com/Supreeeme/xwayland-satellite/issues/192",
+        "confidence": "moderate"
+      }
+    }
+  ]
+}

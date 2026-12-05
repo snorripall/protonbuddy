@@ -1,3 +1,7 @@
+use crate::compat_facts::{
+    CompatWarning, HostContext, collect_subjects, format_warnings_section, load_fact_pack,
+    match_warnings,
+};
 use crate::params::recommendations::{
     PolicyContext, PolicyReport, Proposal, RuntimeEvidence, recommend,
 };
@@ -22,6 +26,8 @@ pub fn get_mangohud_log_path(game_id: u32) -> Result<PathBuf> {
 pub struct OptimizationResult {
     pub game_id: u32,
     pub policy: PolicyReport,
+    /// Local compat-fact warnings; never rewrite launch strings from these.
+    pub compat_warnings: Vec<CompatWarning>,
 }
 
 impl OptimizationResult {
@@ -34,6 +40,13 @@ impl OptimizationResult {
             .collect::<Vec<_>>()
             .join(" ")
     }
+
+    /// Suggestions plus compat notes for CLI / Optimize panel text.
+    pub fn human_report(&self) -> String {
+        let mut text = self.human_options();
+        text.push_str(&format_warnings_section(&self.compat_warnings));
+        text
+    }
 }
 
 /// Evaluate passed observations without filesystem, network or live-host access.
@@ -42,9 +55,24 @@ pub fn optimize_game_with_context(
     options: &str,
     context: &PolicyContext<'_>,
 ) -> OptimizationResult {
+    let policy = recommend(options, context);
+    let mut fragments = vec![options];
+    let proposal_frags: Vec<String> = policy
+        .proposals
+        .iter()
+        .map(Proposal::launch_fragment)
+        .collect();
+    for frag in &proposal_frags {
+        fragments.push(frag.as_str());
+    }
+    let pack = load_fact_pack();
+    let host = HostContext::from_system(context.system);
+    let subjects = collect_subjects(fragments);
+    let compat_warnings = match_warnings(&pack, &host, &subjects);
     OptimizationResult {
         game_id,
-        policy: recommend(options, context),
+        policy,
+        compat_warnings,
     }
 }
 
@@ -59,9 +87,10 @@ pub fn optimize_game(game_id: String) -> Result<String> {
     info!(
         game_id = game_id_num,
         proposals = result.policy.proposals.len(),
+        compat_warnings = result.compat_warnings.len(),
         "Generated optional recommendations"
     );
-    Ok(result.human_options())
+    Ok(result.human_report())
 }
 
 #[cfg(test)]

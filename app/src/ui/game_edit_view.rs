@@ -13,13 +13,14 @@ use gpui_component::{
 use protonbuddy_lib::commands::{
     check_launch_options_conflict, cli_optimize_game, publish_launch_options_to_steam,
 };
+use protonbuddy_lib::compat_facts::{CompatWarning, Relation};
 use protonbuddy_lib::models::{
     EnvVarEntry, Game, GameConfiguration, GameConfigurationToggles, LaunchOptionsConflict,
     SystemInfo,
 };
 #[cfg(feature = "telemetry")]
 use protonbuddy_lib::telemetry;
-use protonbuddy_lib::{params, system};
+use protonbuddy_lib::{compat_facts, params, system};
 
 mod bottom_panels;
 mod command;
@@ -354,6 +355,8 @@ pub struct GameEditView {
     optimizing: bool,
     error: Option<String>,
     optimize_result: Option<String>,
+    /// Local compat-fact notes for this machine + current launch config.
+    compat_notes: Vec<CompatWarning>,
     toggles: GameConfigurationToggles,
     custom_env_vars: Vec<EnvVarEntry>,
     custom_wrappers: Vec<String>,
@@ -413,6 +416,7 @@ impl GameEditView {
             optimizing: false,
             error: None,
             optimize_result: None,
+            compat_notes: Vec::new(),
             toggles: GameConfigurationToggles::default(),
             custom_env_vars: Vec::new(),
             custom_wrappers: Vec::new(),
@@ -481,6 +485,7 @@ impl GameEditView {
         self.custom_wrappers = config.custom_wrappers.clone();
         self.custom_args = config.custom_args.clone();
         self.retain_bottom_text(config.launch_options.clone());
+        self.refresh_compat_notes();
     }
 
     fn apply_parsed(&mut self, options: &str) {
@@ -491,6 +496,7 @@ impl GameEditView {
         // Hydrate toggles/overrides from that literal text; composed output is only
         // a projection until the user edits (see BottomPanels::retain / reconcile).
         self.retain_bottom_text(options);
+        self.refresh_compat_notes();
     }
 
     fn composed_launch_options(&self) -> String {
@@ -519,13 +525,100 @@ impl GameEditView {
 
     fn set_toggle(&mut self, key: ToggleKey, value: bool, cx: &mut Context<Self>) {
         apply_toggle(&mut self.toggles, key, value);
+        self.refresh_compat_notes();
         cx.notify();
     }
 
     fn set_vram_limit(&mut self, mb: u32, cx: &mut Context<Self>) {
         let mb = mb.min(self.vram_max_mb.unwrap_or(0));
         params::vram::set_reported_limit_mb(&mut self.custom_env_vars, (mb > 0).then_some(mb));
+        self.refresh_compat_notes();
         cx.notify();
+    }
+
+    /// Match curated facts to local compositor/GPU/distro + current launch tokens.
+    /// Display-only; never rewrites Steam launch strings.
+    fn refresh_compat_notes(&mut self) {
+        let composed = self.composed_launch_options();
+        self.compat_notes =
+            compat_facts::warnings_for(&self.system_info_full, &[composed.as_str()]);
+    }
+
+    fn render_compat_notes(&self, cx: &Context<Self>) -> Option<gpui::AnyElement> {
+        if self.compat_notes.is_empty() {
+            return None;
+        }
+        let theme = cx.theme();
+        let border = theme.border;
+        let muted_fg = theme.muted_foreground;
+        let warning = theme.warning;
+        let mut section = v_flex()
+            .gap_2()
+            .p_4()
+            .border_1()
+            .border_color(border)
+            .child(
+                div()
+                    .text_lg()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child("Local compatibility notes"),
+            )
+            .child(
+                div()
+                    .text_sm()
+                    .text_color(muted_fg)
+                    .child(
+                        "Based on this machine’s compositor/hardware (local only — not shared). \
+                         These notes never rewrite your Steam launch string.",
+                    ),
+            );
+        for note in &self.compat_notes {
+            let accent = match note.relation {
+                Relation::Incompatible | Relation::Degraded => warning,
+                Relation::Requires | Relation::Preferred => muted_fg,
+            };
+            let mut card = v_flex()
+                .gap_1()
+                .p_3()
+                .border_1()
+                .border_color(border)
+                .child(
+                    h_flex()
+                        .gap_2()
+                        .items_center()
+                        .child(
+                            div()
+                                .text_xs()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(accent)
+                                .child(note.relation.as_str().to_ascii_uppercase()),
+                        )
+                        .child(
+                            div()
+                                .text_xs()
+                                .font_family(theme.mono_font_family.clone())
+                                .text_color(muted_fg)
+                                .child(format!(
+                                    "{} · {} {}",
+                                    note.subject,
+                                    note.context_kind.as_str(),
+                                    note.context_id
+                                )),
+                        ),
+                )
+                .child(div().text_sm().child(note.summary.clone()));
+            if let Some(url) = &note.evidence_url {
+                card = card.child(
+                    div()
+                        .text_xs()
+                        .text_color(muted_fg)
+                        .font_family(theme.mono_font_family.clone())
+                        .child(url.clone()),
+                );
+            }
+            section = section.child(card);
+        }
+        Some(section.into_any_element())
     }
 
     /// Conflict resolution: overwrite Steam with the ProtonBuddy wrapper, then
@@ -709,8 +802,24 @@ impl GameEditView {
                                     rec.submissions, fps_str, rec.launch_options
                                 ));
                             }
+                            // Surface subject-matched facts for community recipes too
+                            // (still display-only; never auto-applied).
+                            let mut fragments: Vec<&str> = community
+                                .iter()
+                                .map(|rec| rec.launch_options.as_str())
+                                .collect();
+                            let composed = view.composed_launch_options();
+                            fragments.push(composed.as_str());
+                            let extra = compat_facts::warnings_for(
+                                &view.system_info_full,
+                                &fragments,
+                            );
+                            if !extra.is_empty() {
+                                text.push_str(&compat_facts::format_warnings_section(&extra));
+                            }
                         }
                         view.optimize_result = Some(text);
+                        view.refresh_compat_notes();
                     }
                     Err(e) => view.error = Some(format!("Failed to optimize: {e}")),
                 }
@@ -986,6 +1095,7 @@ impl Render for GameEditView {
             &self.custom_args,
         );
         self.bottom.refresh(&projection);
+        self.refresh_compat_notes();
         let mb = params::vram::reported_limit_mb(&self.custom_env_vars).unwrap_or(0);
         let value = vram_slider_value(mb, self.vram_max_mb.unwrap_or(0));
         if (self.vram_slider.read(cx).value().start() - value).abs() > f32::EPSILON {
@@ -1142,6 +1252,7 @@ impl Render for GameEditView {
                         self.render_toggle_section("Boosters", BOOSTER_SPECS, cx)
                             .into_any_element(),
                     )
+                    .when_some(self.render_compat_notes(cx), |this, notes| this.child(notes))
                     .child(self.dlss_panel.clone())
                     .child(self.render_vram_limit(cx).into_any_element())
                     .child(self.render_launch_options(cx).into_any_element())

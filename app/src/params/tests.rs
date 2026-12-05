@@ -80,6 +80,7 @@ fn test_system_info(
         gpu_vendor: gpu_vendor.map(|s| s.to_string()),
         gpu_driver: None,
         gpu_driver_version: None,
+        compositor: None,
     }
 }
 

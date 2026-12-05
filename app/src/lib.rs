@@ -5,6 +5,7 @@ pub mod benchmark;
 #[cfg(feature = "telemetry")]
 pub mod bugreport;
 pub mod commands;
+pub mod compat_facts;
 pub mod config;
 pub mod dlss;
 pub mod fingerprint;

@@ -156,6 +156,7 @@ fn fake_system_info() -> SystemInfo {
         gpu_vendor: Some("nvidia".to_string()),
         gpu_driver: Some("nvidia".to_string()),
         gpu_driver_version: Some("580.76.05".to_string()),
+        compositor: None,
     }
 }
 

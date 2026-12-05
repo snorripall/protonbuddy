@@ -387,6 +387,7 @@ mod tests {
             gpu_vendor: Some("AMD".to_string()),
             gpu_driver: Some("amdgpu".to_string()),
             gpu_driver_version: Some("23.0".to_string()),
+            compositor: None,
         }
     }
 

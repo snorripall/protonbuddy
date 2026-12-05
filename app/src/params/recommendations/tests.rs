@@ -15,6 +15,7 @@ fn system(vendor: Option<&str>, gamemode: bool, mangohud: bool) -> SystemInfo {
         gpu_vendor: vendor.map(str::to_owned),
         gpu_driver: None,
         gpu_driver_version: None,
+        compositor: None,
     }
 }
 
