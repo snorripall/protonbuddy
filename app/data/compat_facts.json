@@ -59,7 +59,7 @@
     },
     {
       "id": "niri-proton-wayland-remote-play",
-      "subject": "PROTON_ENABLE_WAYLAND",
+      "subject": "PROTON_ENABLE_WAYLAND=1",
       "context": { "kind": "compositor", "id": "niri" },
       "relation": "incompatible",
       "summary": "PROTON_ENABLE_WAYLAND=1 can break Steam Link / Remote Play video (black frame) because overlay/X11 capture cannot read a Wayland-native game surface.",

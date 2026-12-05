@@ -7,6 +7,10 @@ use crate::params::launch_options::{LaunchText, TokenKind};
 use std::collections::BTreeSet;
 
 /// Collect subject tokens from launch option fragments (wrappers, env keys, args).
+///
+/// Assignments contribute both `KEY=value` and the bare `KEY` when the value is
+/// truthy (`1`/`true`/`yes`/`on`). Falsy assignments such as `PROTON_ENABLE_WAYLAND=0`
+/// only contribute the full `key=value` subject so curated facts can require `=1`.
 pub fn collect_subjects<'a>(fragments: impl IntoIterator<Item = &'a str>) -> BTreeSet<String> {
     let mut subjects = BTreeSet::new();
     for fragment in fragments {
@@ -17,8 +21,13 @@ pub fn collect_subjects<'a>(fragments: impl IntoIterator<Item = &'a str>) -> BTr
                 TokenKind::Wrapper(name) => {
                     subjects.insert(normalize_subject(name));
                 }
-                TokenKind::Assignment { key, .. } => {
-                    subjects.insert(normalize_subject(key));
+                TokenKind::Assignment { key, value } => {
+                    let key_n = normalize_subject(key);
+                    let value_n = normalize_assignment_value(value);
+                    subjects.insert(format!("{key_n}={value_n}"));
+                    if is_truthy_env_value(&value_n) {
+                        subjects.insert(key_n);
+                    }
                 }
                 TokenKind::Argument(arg) => {
                     let trimmed = arg.trim_start_matches('-');
@@ -46,6 +55,18 @@ fn normalize_subject(value: &str) -> String {
         .replace(' ', "-")
 }
 
+fn normalize_assignment_value(value: &str) -> String {
+    normalize_subject(
+        value
+            .trim()
+            .trim_matches(|c| c == '\'' || c == '"'),
+    )
+}
+
+fn is_truthy_env_value(value: &str) -> bool {
+    matches!(value, "1" | "true" | "yes" | "on")
+}
+
 fn one_context_matches(ctx: &super::schema::FactContext, host: &HostContext) -> bool {
     let expected = ctx.id.to_ascii_lowercase();
     let actual = match ctx.kind {
@@ -65,6 +86,10 @@ fn subject_matches(fact: &CompatFact, subjects: &BTreeSet<String>) -> bool {
     let subject = normalize_subject(&fact.subject);
     if subjects.contains(&subject) {
         return true;
+    }
+    // KEY=value facts require an exact assignment subject (no bare-key fallback).
+    if subject.contains('=') {
+        return false;
     }
     // Aliases: steamlink ↔ steam-link; gamemode ↔ gamemoderun.
     match subject.as_str() {
@@ -181,6 +206,20 @@ mod tests {
             .find(|w| w.fact_id == "niri-proton-wayland-remote-play")
             .expect("wayland proton fact");
         assert_eq!(hit.relation, Relation::Incompatible);
+    }
+
+    #[test]
+    fn proton_wayland_disabled_is_not_flagged() {
+        let pack = bundled_fact_pack().unwrap();
+        let subjects = collect_subjects(["PROTON_ENABLE_WAYLAND=0 %command%"]);
+        assert!(subjects.contains("proton_enable_wayland=0"));
+        assert!(!subjects.contains("proton_enable_wayland"));
+        let warnings = match_warnings(&pack, &niri_host(), &subjects);
+        assert!(
+            warnings
+                .iter()
+                .all(|w| w.fact_id != "niri-proton-wayland-remote-play")
+        );
     }
 
     #[test]

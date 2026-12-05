@@ -789,6 +789,12 @@ impl GameEditView {
                 view.optimizing = false;
                 match local_result {
                     Ok(mut text) => {
+                        // human_report already embeds Compat Notes; strip so we can
+                        // rebuild a single merged section (local + community subjects).
+                        if let Some(idx) = text.find("\n\n--- Compat Notes ---") {
+                            text.truncate(idx);
+                        }
+                        let proposal_line = text.lines().next().unwrap_or("").to_owned();
                         #[cfg(feature = "telemetry")]
                         if !community.is_empty() {
                             text.push_str("\n\n--- Community Recommendations ---\n");
@@ -802,22 +808,17 @@ impl GameEditView {
                                     rec.submissions, fps_str, rec.launch_options
                                 ));
                             }
-                            // Surface subject-matched facts for community recipes too
-                            // (still display-only; never auto-applied).
-                            let mut fragments: Vec<&str> = community
-                                .iter()
-                                .map(|rec| rec.launch_options.as_str())
-                                .collect();
-                            let composed = view.composed_launch_options();
-                            fragments.push(composed.as_str());
-                            let extra = compat_facts::warnings_for(
-                                &view.system_info_full,
-                                &fragments,
-                            );
-                            if !extra.is_empty() {
-                                text.push_str(&compat_facts::format_warnings_section(&extra));
-                            }
                         }
+                        let composed = view.composed_launch_options();
+                        let mut fragments: Vec<&str> =
+                            vec![composed.as_str(), proposal_line.as_str()];
+                        #[cfg(feature = "telemetry")]
+                        for rec in &community {
+                            fragments.push(rec.launch_options.as_str());
+                        }
+                        let notes =
+                            compat_facts::warnings_for(&view.system_info_full, &fragments);
+                        text.push_str(&compat_facts::format_warnings_section(&notes));
                         view.optimize_result = Some(text);
                         view.refresh_compat_notes();
                     }
