@@ -114,8 +114,18 @@ jobs:
         run: |
           set -euo pipefail
           cd dist/alpha
+          # Aggregate digests for humans and as updater fallback. Per-asset
+          # *.AppImage.sha256 sidecars are produced by package-appimage.sh and
+          # must stay attached to the Release (full-file SHA-256 verify path).
           sha256sum *.AppImage *.deb *.rpm *.snap PKGBUILD protonbuddy-bin.SRCINFO > SHA256SUMS
           sha256sum -c SHA256SUMS
+      - name: Assert updater release contract assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          # docs/releases/update-contract.md — versioned AppImage + sidecar + SHA256SUMS.
+          # Optional later zsync/signing must not replace these.
+          bash scripts/assert-update-assets.sh "$VERSION" dist/alpha
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: linux-release
