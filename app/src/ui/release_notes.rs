@@ -91,6 +91,7 @@ impl ReleaseNotesView {
                     view.selected = catalog.releases.first().map(|r| r.version.clone());
                 }
                 view.catalog = catalog;
+                // Keep the pinned feedback link visible on first paint / newest.
                 if let Some(version) = view.selected.clone() {
                     view.scroll_content_to_version(&version);
                 }
@@ -106,7 +107,7 @@ impl ReleaseNotesView {
         cx.notify();
     }
 
-    /// Content children are `[feedback?] + release blocks` — scroll to the block index.
+    /// Scroll the notes list (release blocks only; feedback stays pinned above).
     fn scroll_content_to_version(&self, version: &str) {
         let Some(release_idx) = self
             .catalog
@@ -116,9 +117,12 @@ impl ReleaseNotesView {
         else {
             return;
         };
-        let offset = usize::from(self.catalog.feedback_url.is_some());
-        self.content_scroll
-            .scroll_to_top_of_item(release_idx + offset);
+        // Newest is already at the top under the sticky feedback link.
+        if release_idx == 0 {
+            self.content_scroll.set_offset(gpui::point(px(0.), px(0.)));
+            return;
+        }
+        self.content_scroll.scroll_to_top_of_item(release_idx);
     }
 
     fn sidebar_rows(&self) -> Vec<SidebarRow> {
@@ -211,51 +215,60 @@ impl Render for ReleaseNotesView {
             )
             .child(Scrollbar::vertical(&self.sidebar_scroll));
 
-        let content =
-            div()
-                .id("release-notes-content")
-                .flex_1()
-                .min_w_0()
-                .h_full()
-                .relative()
-                .child(
+        let content = div()
+            .id("release-notes-content")
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .flex()
+            .flex_col()
+            .when_some(feedback_url.clone(), |this, url| {
+                this.child(
                     div()
-                        .id("release-notes-content-scroll")
-                        .size_full()
-                        .overflow_y_scroll()
-                        .track_scroll(&self.content_scroll)
                         .px_4()
-                        .py_2()
-                        .flex()
-                        .flex_col()
-                        .gap_4()
-                        .when_some(feedback_url.clone(), |this, url| {
-                            this.child(
-                                div()
-                                    .pb_1()
-                                    .text_sm()
-                                    .text_color(feedback_link())
-                                    .underline()
-                                    .cursor_pointer()
-                                    .child(feedback_label.clone())
-                                    .on_mouse_down(MouseButton::Left, move |_, _, cx| {
-                                        cx.open_url(&url);
-                                    }),
-                            )
-                        })
-                        .children(self.catalog.releases.iter().enumerate().map(
-                            |(idx, release)| {
-                                render_release_block(
-                                    release,
-                                    idx + 1 < self.catalog.releases.len(),
-                                    self.selected.as_deref() == Some(release.version.as_str()),
-                                    cx,
-                                )
-                                .into_any_element()
-                            },
-                        )),
+                        .pt_2()
+                        .pb_1()
+                        .flex_shrink_0()
+                        .text_sm()
+                        .text_color(feedback_link())
+                        .underline()
+                        .cursor_pointer()
+                        .child(feedback_label.clone())
+                        .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                            cx.open_url(&url);
+                        }),
                 )
-                .child(Scrollbar::vertical(&self.content_scroll));
+            })
+            .child(
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_h(px(0.))
+                    .child(
+                        div()
+                            .id("release-notes-content-scroll")
+                            .size_full()
+                            .overflow_y_scroll()
+                            .track_scroll(&self.content_scroll)
+                            .px_4()
+                            .py_2()
+                            .flex()
+                            .flex_col()
+                            .gap_4()
+                            .children(self.catalog.releases.iter().enumerate().map(
+                                |(idx, release)| {
+                                    render_release_block(
+                                        release,
+                                        idx + 1 < self.catalog.releases.len(),
+                                        self.selected.as_deref() == Some(release.version.as_str()),
+                                        cx,
+                                    )
+                                    .into_any_element()
+                                },
+                            )),
+                    )
+                    .child(Scrollbar::vertical(&self.content_scroll)),
+            );
 
         div()
             .id("release-notes-body")
