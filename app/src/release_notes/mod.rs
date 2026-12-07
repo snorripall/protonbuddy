@@ -15,6 +15,24 @@ pub use markdown::{
 };
 pub use schema::{CategoryKind, NoteCategory, ReleaseCatalog, ReleaseEntry, SCHEMA_VERSION};
 
+/// Strip a leading `v` from GitHub tags (`v0.1.3` → `0.1.3`).
+pub fn normalize_release_version(tag_or_version: &str) -> String {
+    let trimmed = tag_or_version.trim();
+    trimmed
+        .strip_prefix('v')
+        .or_else(|| trimmed.strip_prefix('V'))
+        .unwrap_or(trimmed)
+        .to_string()
+}
+
+impl ReleaseCatalog {
+    /// True when the catalog has a release matching `tag_or_version` (with or without `v`).
+    pub fn contains_version(&self, tag_or_version: &str) -> bool {
+        let version = normalize_release_version(tag_or_version);
+        self.releases.iter().any(|r| r.version == version)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -45,6 +63,16 @@ mod tests {
         assert!(md.contains("Linux: Check for updates on startup"));
         assert!(!md.contains("What's Changed"));
         assert!(!md.contains("@snorripall"));
+    }
+
+    #[test]
+    fn normalize_and_contains_version() {
+        assert_eq!(normalize_release_version("v0.1.3"), "0.1.3");
+        assert_eq!(normalize_release_version("0.1.3"), "0.1.3");
+        let catalog = bundled_catalog().unwrap();
+        assert!(catalog.contains_version("v0.1.3"));
+        assert!(catalog.contains_version("0.1.0"));
+        assert!(!catalog.contains_version("v9.9.9"));
     }
 
     fn cmp_version_desc(a: &str, b: &str) -> std::cmp::Ordering {

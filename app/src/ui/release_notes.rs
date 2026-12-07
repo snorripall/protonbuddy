@@ -73,6 +73,11 @@ impl ReleaseNotesView {
         }
     }
 
+    /// Select a version (sidebar + scroll the notes pane to that block).
+    pub fn focus_version(&mut self, version: String, cx: &mut Context<Self>) {
+        self.select_version(version, cx);
+    }
+
     /// Prefer loading on the background executor when opened from the shell.
     pub fn load_async(cx: &mut Context<Self>) {
         let this = cx.weak_entity();
@@ -86,6 +91,9 @@ impl ReleaseNotesView {
                     view.selected = catalog.releases.first().map(|r| r.version.clone());
                 }
                 view.catalog = catalog;
+                if let Some(version) = view.selected.clone() {
+                    view.scroll_content_to_version(&version);
+                }
                 cx.notify();
             });
         })
@@ -93,8 +101,24 @@ impl ReleaseNotesView {
     }
 
     fn select_version(&mut self, version: String, cx: &mut Context<Self>) {
-        self.selected = Some(version);
+        self.selected = Some(version.clone());
+        self.scroll_content_to_version(&version);
         cx.notify();
+    }
+
+    /// Content children are `[feedback?] + release blocks` — scroll to the block index.
+    fn scroll_content_to_version(&self, version: &str) {
+        let Some(release_idx) = self
+            .catalog
+            .releases
+            .iter()
+            .position(|r| r.version == version)
+        else {
+            return;
+        };
+        let offset = usize::from(self.catalog.feedback_url.is_some());
+        self.content_scroll
+            .scroll_to_top_of_item(release_idx + offset);
     }
 
     fn sidebar_rows(&self) -> Vec<SidebarRow> {
@@ -248,12 +272,13 @@ impl Render for ReleaseNotesView {
 fn render_release_block(
     release: &ReleaseEntry,
     show_divider: bool,
-    _selected: bool,
+    selected: bool,
     cx: &Context<ReleaseNotesView>,
 ) -> impl IntoElement {
     let foreground = cx.theme().foreground;
     let muted = cx.theme().muted_foreground;
     let border = cx.theme().border;
+    let list_active = cx.theme().list_active;
     let date = format_short_date(&release.date);
     let categories: Vec<_> = release
         .categories
@@ -270,6 +295,9 @@ fn render_release_block(
         .flex()
         .flex_col()
         .gap_3()
+        .when(selected, |d| {
+            d.rounded_md().px_2().py_2().mx(-px(8.)).bg(list_active)
+        })
         .child(
             div()
                 .flex()

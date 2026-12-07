@@ -176,13 +176,20 @@ impl AppView {
                             .on_click({
                                 let view_notes = view.clone();
                                 let url = release_for_notes;
+                                let tag_for_notes = tag.clone();
                                 move |_, window, cx| {
-                                    // Prefer the in-app catalog; fall back to the GitHub page.
+                                    // Only open in-app notes when this build already
+                                    // ships copy for `tag`; otherwise the GitHub page
+                                    // is the source of truth for the newer release.
                                     let opened = view_notes
                                         .update(cx, |this, cx| {
-                                            this.open_release_notes_dialog(window, cx);
+                                            this.try_open_release_notes_for_tag(
+                                                &tag_for_notes,
+                                                window,
+                                                cx,
+                                            )
                                         })
-                                        .is_ok();
+                                        .unwrap_or(false);
                                     if !opened {
                                         cx.open_url(&url);
                                     }
