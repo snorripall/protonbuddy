@@ -3,15 +3,14 @@ use crate::ui::games_view::{GamesView, OpenGameEdit};
 use crate::ui::performance_view::PerformanceView;
 use crate::ui::settings::AppSettings;
 use crate::ui::state::{GamesStore, SystemInfoStore};
-use gpui::{
-    Context, Entity, MouseButton, Render, Subscription, Window, div, hsla, prelude::*,
-};
+use gpui::{Context, Entity, MouseButton, Render, Subscription, Window, div, hsla, prelude::*};
 use gpui_component::{ActiveTheme, Root, theme::ThemeMode};
 use protonbuddy_lib::models::Game;
 
 mod consent;
 mod navigation;
 mod persistence;
+mod release_notes;
 mod settings_view;
 mod startup;
 mod update_prompt;

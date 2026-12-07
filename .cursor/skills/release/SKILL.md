@@ -63,6 +63,7 @@ git commit -m "Release ProtonBuddy ${VERSION}"
 - Replace `${VERSION}` with the real Cargo version (for example `0.1.2`).
 - Commit only the version bump files unless the user explicitly included other release-ready changes.
 - Optional curated notes: CI reads `docs/releases/<VERSION>.md` from the **tagged** commit and prepends it to GitHub-generated notes. If the user asks for curated notes (or that file is new/updated for this release), create or update it and **commit it with the version bump** before tagging. Do not leave it uncommitted in the working tree—an untracked or dirty notes file will either be missing from the release or trip the clean-tree check.
+- In-app notes: keep `app/data/release_notes.json` in the same human voice (Update / Bug fix bullets, often `Linux:`-prefixed). Prefer generating `docs/releases/<VERSION>.md` from that entry (`protonbuddy_lib::release_notes::github_markdown_for_version`) so GitHub and the Settings → Release notes modal stay aligned.
 - Do **not** add `Co-authored-by: Cursor` (or attribute the commit to Cursor).
 - If the version (and any notes) are already correct on HEAD and match the intended release, skip the commit.
 

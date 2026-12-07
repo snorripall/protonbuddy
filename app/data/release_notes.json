@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "feedback_url": "https://github.com/snorripall/protonbuddy/issues/new/choose",
+  "feedback_label": "Report a bug, request a feature, or share a thought.",
+  "releases": [
+    {
+      "version": "0.1.3",
+      "date": "2026-12-05",
+      "categories": [
+        {
+          "kind": "update",
+          "items": [
+            "Linux: Check for updates on startup, or from Settings, with an AppImage apply path after you choose Update.",
+            "Linux: Skip a published version until a newer one appears.",
+            "Linux: Crisp 13×11 pixel-heart dock icon and brand emerald (#00ff9d).",
+            "Steam: Launch wrapper keeps stored recipes when Steam starts a game.",
+            "Linux: Curated compat facts for Niri and game-config notes.",
+            "Linux: Battle.net library provider for independent game launch.",
+            "Settings: ProtonDB attribution credits."
+          ]
+        },
+        {
+          "kind": "bug_fix",
+          "items": [
+            "Linux: Recover keyboard input after niri workspace moves.",
+            "Linux: Use the ProtonBuddy Wayland app_id instead of Softorio.",
+            "Linux: Fix crash-report modal click-through and dim with an 85% scrim.",
+            "CLI: Fix UTF-8 truncate panic.",
+            "Linux: Fix library covers and Steam tool filtering."
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.1.2",
+      "date": "2026-12-03",
+      "categories": [
+        {
+          "kind": "update",
+          "items": [
+            "Linux: Verified x86_64 packages republished from the crash-reporting client commit."
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.1.1",
+      "date": "2026-12-03",
+      "categories": [
+        {
+          "kind": "update",
+          "items": [
+            "Docs: Rewrite the README for end users installing and running ProtonBuddy."
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.1.0",
+      "date": "2026-12-03",
+      "categories": [
+        {
+          "kind": "update",
+          "items": [
+            "Linux: First stable GitHub release with AppImage, Debian, RPM, Snap, and an Arch AUR recipe from the same verified payload.",
+            "Linux: Stable Latest asset names published alongside versioned packages and matching .sha256 checksums.",
+            "Linux: Built against Ubuntu 22.04 (GLIBC 2.35); needs Vulkan, XKB, fonts, and an X11 or Wayland session."
+          ]
+        }
+      ]
+    }
+  ]
+}

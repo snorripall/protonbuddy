@@ -95,6 +95,13 @@ impl AppView {
                     )
                 })
                 .child(
+                    Button::new("release-notes")
+                        .label("Release notes")
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.open_release_notes_dialog(window, cx);
+                        })),
+                )
+                .child(
                     Button::new("report-problem")
                         .label("Report a problem")
                         .disabled(!self.settings_loaded)
