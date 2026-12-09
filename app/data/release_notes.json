@@ -8,14 +8,19 @@
       "date": "2026-12-05",
       "categories": [
         {
-          "kind": "update",
+          "kind": "new",
           "items": [
             "Linux: Check for updates on startup, or from Settings, with an AppImage apply path after you choose Update.",
+            "Linux: Battle.net library provider for independent game launch.",
+            "Steam: Launch wrapper keeps stored recipes when Steam starts a game.",
+            "Linux: Curated compat facts for Niri and game-config notes."
+          ]
+        },
+        {
+          "kind": "update",
+          "items": [
             "Linux: Skip a published version until a newer one appears.",
             "Linux: Crisp 13×11 pixel-heart dock icon and brand emerald (#00ff9d).",
-            "Steam: Launch wrapper keeps stored recipes when Steam starts a game.",
-            "Linux: Curated compat facts for Niri and game-config notes.",
-            "Linux: Battle.net library provider for independent game launch.",
             "Settings: ProtonDB attribution credits."
           ]
         },
@@ -60,10 +65,15 @@
       "date": "2026-12-03",
       "categories": [
         {
-          "kind": "update",
+          "kind": "new",
           "items": [
             "Linux: First stable GitHub release with AppImage, Debian, RPM, Snap, and an Arch AUR recipe from the same verified payload.",
-            "Linux: Stable Latest asset names published alongside versioned packages and matching .sha256 checksums.",
+            "Linux: Stable Latest asset names published alongside versioned packages and matching .sha256 checksums."
+          ]
+        },
+        {
+          "kind": "update",
+          "items": [
             "Linux: Built against Ubuntu 22.04 (GLIBC 2.35); needs Vulkan, XKB, fonts, and an X11 or Wayland session."
           ]
         }

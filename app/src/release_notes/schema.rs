@@ -34,6 +34,8 @@ pub struct NoteCategory {
 pub enum CategoryKind {
     Update,
     BugFix,
+    New,
+    Breaking,
 }
 
 impl CategoryKind {
@@ -41,10 +43,33 @@ impl CategoryKind {
         match self {
             Self::Update => "Update",
             Self::BugFix => "Bug fix",
+            Self::New => "New",
+            Self::Breaking => "Breaking",
         }
     }
 
     pub const fn markdown_heading(self) -> &'static str {
         self.label()
+    }
+
+    /// Saturated pill fill that keeps white label text readable.
+    pub const fn pill_fill_rgb(self) -> u32 {
+        match self {
+            // Brand fill green — deeper than neon `#00ff9d` so white text contrasts.
+            Self::Update => 0x00ab67,
+            Self::BugFix => 0xc43d5a,
+            Self::New => 0x0099ad,
+            Self::Breaking => 0xb37a00,
+        }
+    }
+
+    /// Brighter timeline accent (dots + connectors).
+    pub const fn accent_rgb(self) -> u32 {
+        match self {
+            Self::Update => 0x00ff9d,
+            Self::BugFix => 0xff5c7a,
+            Self::New => 0x00e5ff,
+            Self::Breaking => 0xffb300,
+        }
     }
 }

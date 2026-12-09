@@ -190,7 +190,9 @@ impl AppView {
                                             )
                                         })
                                         .unwrap_or(false);
-                                    if !opened {
+                                    if opened {
+                                        window.close_dialog(cx);
+                                    } else {
                                         cx.open_url(&url);
                                     }
                                 }

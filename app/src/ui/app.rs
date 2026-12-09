@@ -1,6 +1,7 @@
 use crate::ui::game_edit_view::{GameEditView, NavigateBack};
 use crate::ui::games_view::{GamesView, OpenGameEdit};
 use crate::ui::performance_view::PerformanceView;
+use crate::ui::release_notes::ReleaseNotesView;
 use crate::ui::settings::AppSettings;
 use crate::ui::state::{GamesStore, SystemInfoStore};
 use gpui::{Context, Entity, MouseButton, Render, Subscription, Window, div, hsla, prelude::*};
@@ -23,6 +24,7 @@ pub enum Route {
     Libraries,
     Performance,
     Settings,
+    ReleaseNotes,
 }
 
 pub struct AppView {
@@ -30,6 +32,7 @@ pub struct AppView {
     games_store: Entity<GamesStore>,
     games_view: Entity<GamesView>,
     performance_view: Entity<PerformanceView>,
+    release_notes_view: Entity<ReleaseNotesView>,
     game_edit_view: Option<Entity<GameEditView>>,
     system_info: SystemInfoStore,
     settings: AppSettings,
@@ -58,6 +61,11 @@ impl AppView {
         let games_store = cx.new(|cx| GamesStore::new(cx));
         let games_view = cx.new(|cx| GamesView::new(games_store.clone(), cx));
         let performance_view = cx.new(|cx| PerformanceView::new(games_store.clone(), cx));
+        let release_notes_view = cx.new(|cx| {
+            let view = ReleaseNotesView::new(cx);
+            ReleaseNotesView::load_async(cx);
+            view
+        });
 
         let _subscriptions =
             vec![
@@ -75,6 +83,7 @@ impl AppView {
             games_store,
             games_view,
             performance_view,
+            release_notes_view,
             game_edit_view: None,
             system_info: SystemInfoStore::new(),
             settings,
@@ -147,6 +156,7 @@ impl Render for AppView {
             Route::Libraries => self.render_libraries(cx).into_any_element(),
             Route::Performance => self.performance_view.clone().into_any_element(),
             Route::Settings => self.render_settings_placeholder(cx).into_any_element(),
+            Route::ReleaseNotes => self.release_notes_view.clone().into_any_element(),
         };
 
         // Host dialogs in an absolute full-window layer so GPUI hit-testing and

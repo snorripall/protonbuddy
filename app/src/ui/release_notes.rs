@@ -1,47 +1,15 @@
-//! In-app Release notes modal (sidebar + categorized changelog).
+//! Full-window Release notes view (version sidebar + categorized changelog).
 use gpui::{
     Context, FontWeight, MouseButton, Render, ScrollHandle, SharedString, Window, div, prelude::*,
     px, rgb,
 };
 use gpui_component::{ActiveTheme, scroll::Scrollbar};
 use protonbuddy_lib::release_notes::{
-    CategoryKind, NoteCategory, ReleaseCatalog, ReleaseEntry, format_month_year, format_short_date,
-    load_catalog, month_key,
+    NoteCategory, ReleaseCatalog, ReleaseEntry, format_month_year, format_short_date, load_catalog,
+    month_key,
 };
 
-const SIDEBAR_WIDTH: f32 = 168.0;
-const BODY_HEIGHT: f32 = 480.0;
-
-/// Category pill / bullet colors (mockup accents; independent of theme primary).
-fn update_accent() -> gpui::Hsla {
-    rgb(0x7c6cf0).into()
-}
-
-fn bug_fix_accent() -> gpui::Hsla {
-    rgb(0xe6b422).into()
-}
-
-fn bug_fix_fg() -> gpui::Hsla {
-    rgb(0x1a1500).into()
-}
-
-fn feedback_link() -> gpui::Hsla {
-    rgb(0x4da3ff).into()
-}
-
-fn category_accent(kind: CategoryKind) -> gpui::Hsla {
-    match kind {
-        CategoryKind::Update => update_accent(),
-        CategoryKind::BugFix => bug_fix_accent(),
-    }
-}
-
-fn category_fg(kind: CategoryKind) -> gpui::Hsla {
-    match kind {
-        CategoryKind::Update => rgb(0xffffff).into(),
-        CategoryKind::BugFix => bug_fix_fg(),
-    }
-}
+const SIDEBAR_WIDTH: f32 = 180.0;
 
 enum SidebarRow {
     Month(SharedString),
@@ -51,7 +19,7 @@ enum SidebarRow {
     },
 }
 
-/// Interactive two-pane release notes body hosted inside a Dialog.
+/// Interactive two-pane release notes body filling the main content area.
 pub struct ReleaseNotesView {
     catalog: ReleaseCatalog,
     selected: Option<String>,
@@ -61,10 +29,9 @@ pub struct ReleaseNotesView {
 
 impl ReleaseNotesView {
     pub fn new(cx: &mut Context<Self>) -> Self {
-        // Bundled JSON is sync; still leave room for an XDG override without blocking render.
         let catalog = load_catalog();
         let selected = catalog.releases.first().map(|r| r.version.clone());
-        let _ = cx; // entity construction only
+        let _ = cx;
         Self {
             catalog,
             selected,
@@ -73,12 +40,10 @@ impl ReleaseNotesView {
         }
     }
 
-    /// Select a version (sidebar + scroll the notes pane to that block).
     pub fn focus_version(&mut self, version: String, cx: &mut Context<Self>) {
         self.select_version(version, cx);
     }
 
-    /// Prefer loading on the background executor when opened from the shell.
     pub fn load_async(cx: &mut Context<Self>) {
         let this = cx.weak_entity();
         cx.spawn(async move |_, cx| {
@@ -91,7 +56,6 @@ impl ReleaseNotesView {
                     view.selected = catalog.releases.first().map(|r| r.version.clone());
                 }
                 view.catalog = catalog;
-                // Keep the pinned feedback link visible on first paint / newest.
                 if let Some(version) = view.selected.clone() {
                     view.scroll_content_to_version(&version);
                 }
@@ -107,7 +71,6 @@ impl ReleaseNotesView {
         cx.notify();
     }
 
-    /// Scroll the notes list (release blocks only; feedback stays pinned above).
     fn scroll_content_to_version(&self, version: &str) {
         let Some(release_idx) = self
             .catalog
@@ -117,7 +80,6 @@ impl ReleaseNotesView {
         else {
             return;
         };
-        // Newest is already at the top under the sticky feedback link.
         if release_idx == 0 {
             self.content_scroll.set_offset(gpui::point(px(0.), px(0.)));
             return;
@@ -159,6 +121,7 @@ impl Render for ReleaseNotesView {
             .w(px(SIDEBAR_WIDTH))
             .h_full()
             .flex_shrink_0()
+            .bg(theme.sidebar)
             .border_r_1()
             .border_color(theme.border)
             .relative()
@@ -169,47 +132,49 @@ impl Render for ReleaseNotesView {
                     .overflow_y_scroll()
                     .track_scroll(&self.sidebar_scroll)
                     .px_2()
-                    .py_1()
-                    .children(rows.into_iter().map(|row| {
-                        match row {
-                            SidebarRow::Month(label) => div()
-                                .pt_3()
-                                .pb_1()
-                                .px_2()
-                                .text_xs()
-                                .font_weight(FontWeight::MEDIUM)
-                                .text_color(theme.muted_foreground)
-                                .child(label)
-                                .into_any_element(),
-                            SidebarRow::Version { version, selected } => {
-                                let click_version = version.to_string();
-                                div()
-                                    .id(SharedString::from(format!("release-notes-ver-{version}")))
-                                    .w_full()
-                                    .px_2()
-                                    .py_1()
-                                    .rounded_md()
-                                    .cursor_pointer()
-                                    .when(selected, |d| d.bg(theme.list_active))
-                                    .hover(|d| d.bg(theme.list_hover))
-                                    .child(
-                                        div()
-                                            .text_sm()
-                                            .text_color(if selected {
-                                                theme.foreground
-                                            } else {
-                                                theme.muted_foreground
-                                            })
-                                            .child(version),
-                                    )
-                                    .on_mouse_down(
-                                        MouseButton::Left,
-                                        cx.listener(move |this, _, _, cx| {
-                                            this.select_version(click_version.clone(), cx);
-                                        }),
-                                    )
-                                    .into_any_element()
-                            }
+                    .py_2()
+                    .children(rows.into_iter().map(|row| match row {
+                        SidebarRow::Month(label) => div()
+                            .pt_3()
+                            .pb_1()
+                            .px_3()
+                            .text_xs()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(theme.sidebar_foreground)
+                            .child(label)
+                            .into_any_element(),
+                        SidebarRow::Version { version, selected } => {
+                            let click_version = version.to_string();
+                            div()
+                                .id(SharedString::from(format!("release-notes-ver-{version}")))
+                                .w_full()
+                                .px_3()
+                                .py_2()
+                                .cursor_pointer()
+                                .when(selected, |d| {
+                                    d.bg(theme.sidebar_accent)
+                                        .border_l_2()
+                                        .border_color(theme.primary)
+                                })
+                                .hover(|d| d.bg(theme.list_hover))
+                                .child(
+                                    div()
+                                        .text_sm()
+                                        .font_family(theme.mono_font_family.clone())
+                                        .text_color(if selected {
+                                            theme.primary
+                                        } else {
+                                            theme.muted_foreground
+                                        })
+                                        .child(version),
+                                )
+                                .on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(move |this, _, _, cx| {
+                                        this.select_version(click_version.clone(), cx);
+                                    }),
+                                )
+                                .into_any_element()
                         }
                     })),
             )
@@ -222,15 +187,18 @@ impl Render for ReleaseNotesView {
             .h_full()
             .flex()
             .flex_col()
+            .bg(theme.background)
             .when_some(feedback_url.clone(), |this, url| {
                 this.child(
                     div()
                         .px_4()
-                        .pt_2()
-                        .pb_1()
+                        .pt_3()
+                        .pb_2()
                         .flex_shrink_0()
+                        .border_b_1()
+                        .border_color(theme.border)
                         .text_sm()
-                        .text_color(feedback_link())
+                        .text_color(theme.primary)
                         .underline()
                         .cursor_pointer()
                         .child(feedback_label.clone())
@@ -251,10 +219,10 @@ impl Render for ReleaseNotesView {
                             .overflow_y_scroll()
                             .track_scroll(&self.content_scroll)
                             .px_4()
-                            .py_2()
+                            .py_3()
                             .flex()
                             .flex_col()
-                            .gap_4()
+                            .gap_3()
                             .children(self.catalog.releases.iter().enumerate().map(
                                 |(idx, release)| {
                                     render_release_block(
@@ -271,14 +239,34 @@ impl Render for ReleaseNotesView {
             );
 
         div()
-            .id("release-notes-body")
-            .w_full()
-            .h(px(BODY_HEIGHT))
+            .id("release-notes-page")
+            .flex_1()
+            .min_w_0()
+            .h_full()
             .flex()
-            .flex_row()
-            .min_h(px(0.))
-            .child(sidebar)
-            .child(content)
+            .flex_col()
+            .child(
+                div()
+                    .h(px(48.))
+                    .px_4()
+                    .flex()
+                    .items_center()
+                    .flex_shrink_0()
+                    .border_b_1()
+                    .border_color(theme.border)
+                    .font_family(theme.mono_font_family.clone())
+                    .text_lg()
+                    .child("RELEASE NOTES"),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_h(px(0.))
+                    .flex()
+                    .flex_row()
+                    .child(sidebar)
+                    .child(content),
+            )
     }
 }
 
@@ -288,10 +276,12 @@ fn render_release_block(
     selected: bool,
     cx: &Context<ReleaseNotesView>,
 ) -> impl IntoElement {
-    let foreground = cx.theme().foreground;
-    let muted = cx.theme().muted_foreground;
-    let border = cx.theme().border;
-    let list_active = cx.theme().list_active;
+    let theme = cx.theme();
+    let foreground = theme.foreground;
+    let muted = theme.muted_foreground;
+    let border = theme.border;
+    let primary = theme.primary;
+    let list_active = theme.list_active;
     let date = format_short_date(&release.date);
     let categories: Vec<_> = release
         .categories
@@ -307,9 +297,13 @@ fn render_release_block(
         )))
         .flex()
         .flex_col()
-        .gap_3()
+        .gap_2()
         .when(selected, |d| {
-            d.rounded_md().px_2().py_2().mx(-px(8.)).bg(list_active)
+            d.px_2()
+                .py_2()
+                .bg(list_active)
+                .border_l_2()
+                .border_color(primary)
         })
         .child(
             div()
@@ -319,7 +313,7 @@ fn render_release_block(
                 .gap_2()
                 .child(
                     div()
-                        .text_base()
+                        .font_family(theme.mono_font_family.clone())
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(foreground)
                         .child(format!("Version {}", release.version)),
@@ -329,20 +323,18 @@ fn render_release_block(
         .children(
             categories
                 .into_iter()
-                .map(|category| render_category(&category, foreground, border).into_any_element()),
+                .map(|category| render_category(&category, foreground).into_any_element()),
         )
         .when(show_divider, |this| {
-            this.child(div().mt_2().h(px(1.)).w_full().bg(border))
+            this.child(div().mt_1().h(px(1.)).w_full().bg(border))
         })
 }
 
-fn render_category(
-    category: &NoteCategory,
-    foreground: gpui::Hsla,
-    border: gpui::Hsla,
-) -> impl IntoElement {
-    let accent = category_accent(category.kind);
-    let pill_fg = category_fg(category.kind);
+fn render_category(category: &NoteCategory, foreground: gpui::Hsla) -> impl IntoElement {
+    // Deeper fills keep white label text readable; neon accents paint the timeline.
+    let pill_fill: gpui::Hsla = rgb(category.kind.pill_fill_rgb()).into();
+    let accent: gpui::Hsla = rgb(category.kind.accent_rgb()).into();
+    let pill_fg: gpui::Hsla = rgb(0xffffff).into();
     let items = category.items.clone();
     let last = items.len().saturating_sub(1);
 
@@ -350,14 +342,12 @@ fn render_category(
         .flex()
         .flex_row()
         .items_start()
-        .gap_3()
+        .gap_2()
         .child(
             div()
-                .mt_0()
                 .px_2()
-                .py(px(2.))
-                .rounded_full()
-                .bg(accent)
+                .py(px(1.))
+                .bg(pill_fill)
                 .text_xs()
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(pill_fg)
@@ -373,28 +363,27 @@ fn render_category(
                     .gap_2()
                     .child(
                         div()
-                            .w(px(12.))
+                            .w(px(10.))
                             .flex()
                             .flex_col()
                             .items_center()
                             .child(
                                 div()
-                                    .mt(px(6.))
-                                    .w(px(6.))
-                                    .h(px(6.))
-                                    .rounded_full()
+                                    .mt(px(5.))
+                                    .w(px(5.))
+                                    .h(px(5.))
                                     .bg(accent)
                                     .flex_shrink_0(),
                             )
                             .when(!is_last, |d| {
-                                d.child(div().w(px(1.)).flex_1().min_h(px(12.)).bg(border))
+                                d.child(div().w(px(1.)).flex_1().min_h(px(10.)).bg(accent))
                             }),
                     )
                     .child(
                         div()
                             .flex_1()
                             .min_w_0()
-                            .pb_2()
+                            .pb_1()
                             .text_sm()
                             .text_color(foreground)
                             .child(item),

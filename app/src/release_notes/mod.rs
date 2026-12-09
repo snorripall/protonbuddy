@@ -58,11 +58,21 @@ mod tests {
         let catalog = bundled_catalog().unwrap();
         let md = github_markdown_for_version(&catalog, "0.1.3").expect("0.1.3 notes");
         assert!(md.contains("# ProtonBuddy 0.1.3"));
+        assert!(md.contains("### New"));
         assert!(md.contains("### Update"));
         assert!(md.contains("### Bug fix"));
         assert!(md.contains("Linux: Check for updates on startup"));
         assert!(!md.contains("What's Changed"));
         assert!(!md.contains("@snorripall"));
+    }
+
+    #[test]
+    fn category_kinds_expose_white_text_fills() {
+        assert_eq!(CategoryKind::Update.pill_fill_rgb(), 0x00ab67);
+        assert_eq!(CategoryKind::BugFix.pill_fill_rgb(), 0xc43d5a);
+        assert_eq!(CategoryKind::New.pill_fill_rgb(), 0x0099ad);
+        assert_eq!(CategoryKind::Breaking.pill_fill_rgb(), 0xb37a00);
+        assert_eq!(CategoryKind::Update.accent_rgb(), 0x00ff9d);
     }
 
     #[test]

@@ -97,8 +97,8 @@ impl AppView {
                 .child(
                     Button::new("release-notes")
                         .label("Release notes")
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.open_release_notes_dialog(window, cx);
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.open_release_notes(cx);
                         })),
                 )
                 .child(

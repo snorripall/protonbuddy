@@ -52,7 +52,11 @@ impl AppView {
                 .into_iter()
                 .map(|(id, label, route)| {
                     let selected = route == active_route
-                        || matches!((&route, &active_route), (Route::Games, Route::GameEdit(_)));
+                        || matches!((&route, &active_route), (Route::Games, Route::GameEdit(_)))
+                        || matches!(
+                            (&route, &active_route),
+                            (Route::Settings, Route::ReleaseNotes)
+                        );
                     let count = if matches!(route, Route::Games) {
                         self.games_store
                             .read(cx)
