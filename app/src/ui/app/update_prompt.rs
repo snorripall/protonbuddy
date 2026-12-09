@@ -42,11 +42,7 @@ impl AppView {
     ///
     /// Soft-fails offline / on API errors (tracing only, no dialog). Never downloads
     /// until the user chooses Update in the prompt.
-    pub(super) fn maybe_start_update_check(
-        &mut self,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    pub(super) fn maybe_start_update_check(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.start_update_check(false, window, cx);
     }
 
@@ -61,12 +57,7 @@ impl AppView {
         self.persist_settings_now(cx);
     }
 
-    fn start_update_check(
-        &mut self,
-        manual: bool,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    fn start_update_check(&mut self, manual: bool, window: &mut Window, cx: &mut Context<Self>) {
         if !self.settings_loaded {
             return;
         }
@@ -101,8 +92,7 @@ impl AppView {
                 match result {
                     Ok(None) => {
                         if manual {
-                            view.update_status =
-                                Some("You're up to date.".to_string());
+                            view.update_status = Some("You're up to date.".to_string());
                             cx.notify();
                         }
                     }
@@ -123,8 +113,7 @@ impl AppView {
                             }
                         }
                         if manual {
-                            view.update_status =
-                                Some(format!("Update available: {}", offer.tag));
+                            view.update_status = Some(format!("Update available: {}", offer.tag));
                             cx.notify();
                         }
                         view.open_update_available_dialog(offer, window, cx);
@@ -144,12 +133,15 @@ impl AppView {
         .detach();
     }
 
-    fn open_update_available_dialog(
-        &self,
+    pub(super) fn open_update_available_dialog(
+        &mut self,
         offer: UpdateOffer,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // Retain the offer so "View release notes" can close the dialog without
+        // losing Update / Not now / Skip — leaving notes reopens this prompt.
+        self.pending_update_offer = Some(offer.clone());
         let can_apply = offer.channel.can_self_update();
         let current = offer.current.to_string();
         let latest = offer.latest.to_string();
@@ -171,11 +163,9 @@ impl AppView {
                     .title("Update available")
                     .bg(dialog_panel_bg())
                     .w(px(520.))
-                    .child(
-                        div().text_sm().child(format!(
-                            "ProtonBuddy {latest} is available (you have {current})."
-                        )),
-                    )
+                    .child(div().text_sm().child(format!(
+                        "ProtonBuddy {latest} is available (you have {current})."
+                    )))
                     .child(
                         div().text_sm().child(
                             "Updates are published on GitHub Releases with SHA-256 checksums.",
@@ -187,9 +177,27 @@ impl AppView {
                             .ghost()
                             .label(format!("View release notes ({tag})"))
                             .on_click({
+                                let view_notes = view.clone();
                                 let url = release_for_notes;
-                                move |_, _, cx| {
-                                    cx.open_url(&url);
+                                let tag_for_notes = tag.clone();
+                                move |_, window, cx| {
+                                    // Only open in-app notes when this build already
+                                    // ships copy for `tag`; otherwise the GitHub page
+                                    // is the source of truth for the newer release.
+                                    let opened = view_notes
+                                        .update(cx, |this, cx| {
+                                            this.try_open_release_notes_for_tag(
+                                                &tag_for_notes,
+                                                window,
+                                                cx,
+                                            )
+                                        })
+                                        .unwrap_or(false);
+                                    if opened {
+                                        window.close_dialog(cx);
+                                    } else {
+                                        cx.open_url(&url);
+                                    }
                                 }
                             }),
                     )
@@ -219,11 +227,7 @@ impl AppView {
                                         window.close_dialog(cx);
                                     }
                                 });
-                            vec![
-                                skip.into_any_element(),
-                                cancel(window, cx),
-                                ok(window, cx),
-                            ]
+                            vec![skip.into_any_element(), cancel(window, cx), ok(window, cx)]
                         }
                     })
                     .overlay_closable(false)
@@ -232,16 +236,25 @@ impl AppView {
                     .on_ok(move |_, window, cx| {
                         view_ok
                             .update(cx, |this, cx| {
+                                this.pending_update_offer = None;
                                 this.handle_update_accepted(offer_ok.clone(), window, cx);
                             })
                             .is_ok()
                     })
-                    .on_cancel(move |_, _, cx| view_cancel.update(cx, |_, _| {}).is_ok())
+                    .on_cancel(move |_, _, cx| {
+                        view_cancel
+                            .update(cx, |this, cx| {
+                                this.pending_update_offer = None;
+                                cx.notify();
+                            })
+                            .is_ok()
+                    })
             });
         });
     }
 
     fn skip_update_version(&mut self, version: String, cx: &mut Context<Self>) {
+        self.pending_update_offer = None;
         self.settings.skipped_update_version = Some(version);
         self.persist_settings_now(cx);
         self.update_status = Some("This version will be skipped.".to_string());
@@ -369,15 +382,9 @@ impl AppView {
         });
     }
 
-    fn open_update_error_dialog(
-        &self,
-        message: &str,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let body = format!(
-            "Could not apply the update ({message}). Your current version is unchanged."
-        );
+    fn open_update_error_dialog(&self, message: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let body =
+            format!("Could not apply the update ({message}). Your current version is unchanged.");
         window.defer(cx, move |window, cx| {
             window.open_dialog(cx, move |dialog, _, _cx| {
                 dialog

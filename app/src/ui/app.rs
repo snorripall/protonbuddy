@@ -1,17 +1,18 @@
 use crate::ui::game_edit_view::{GameEditView, NavigateBack};
 use crate::ui::games_view::{GamesView, OpenGameEdit};
 use crate::ui::performance_view::PerformanceView;
+use crate::ui::release_notes::ReleaseNotesView;
 use crate::ui::settings::AppSettings;
 use crate::ui::state::{GamesStore, SystemInfoStore};
-use gpui::{
-    Context, Entity, MouseButton, Render, Subscription, Window, div, hsla, prelude::*,
-};
+use gpui::{Context, Entity, MouseButton, Render, Subscription, Window, div, hsla, prelude::*};
 use gpui_component::{ActiveTheme, Root, theme::ThemeMode};
 use protonbuddy_lib::models::Game;
+use protonbuddy_lib::update::UpdateOffer;
 
 mod consent;
 mod navigation;
 mod persistence;
+mod release_notes;
 mod settings_view;
 mod startup;
 mod update_prompt;
@@ -24,6 +25,7 @@ pub enum Route {
     Libraries,
     Performance,
     Settings,
+    ReleaseNotes,
 }
 
 pub struct AppView {
@@ -31,6 +33,7 @@ pub struct AppView {
     games_store: Entity<GamesStore>,
     games_view: Entity<GamesView>,
     performance_view: Entity<PerformanceView>,
+    release_notes_view: Entity<ReleaseNotesView>,
     game_edit_view: Option<Entity<GameEditView>>,
     system_info: SystemInfoStore,
     settings: AppSettings,
@@ -41,6 +44,10 @@ pub struct AppView {
     update_status: Option<String>,
     /// Ensures the post-consent startup check runs at most once per session.
     update_check_started: bool,
+    /// Kept while the update prompt is active (including while reading notes).
+    pending_update_offer: Option<UpdateOffer>,
+    /// Re-open the update dialog on the next render after leaving release notes.
+    reopen_update_dialog: bool,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -59,6 +66,11 @@ impl AppView {
         let games_store = cx.new(|cx| GamesStore::new(cx));
         let games_view = cx.new(|cx| GamesView::new(games_store.clone(), cx));
         let performance_view = cx.new(|cx| PerformanceView::new(games_store.clone(), cx));
+        let release_notes_view = cx.new(|cx| {
+            let view = ReleaseNotesView::new(cx);
+            ReleaseNotesView::load_async(cx);
+            view
+        });
 
         let _subscriptions =
             vec![
@@ -76,6 +88,7 @@ impl AppView {
             games_store,
             games_view,
             performance_view,
+            release_notes_view,
             game_edit_view: None,
             system_info: SystemInfoStore::new(),
             settings,
@@ -84,6 +97,8 @@ impl AppView {
             report_status: None,
             update_status: None,
             update_check_started: false,
+            pending_update_offer: None,
+            reopen_update_dialog: false,
             _subscriptions,
         };
         view.load_settings(window, cx);
@@ -120,10 +135,16 @@ impl AppView {
     }
 
     fn navigate(&mut self, route: Route, cx: &mut Context<Self>) {
+        let leaving_release_notes = matches!(self.route, Route::ReleaseNotes)
+            && !matches!(route, Route::ReleaseNotes);
         if !matches!(route, Route::GameEdit(_)) {
             self.game_edit_view = None;
         }
         self.route = route;
+        if leaving_release_notes && self.pending_update_offer.is_some() {
+            // Notes closed the update dialog; restore Update / Not now / Skip.
+            self.reopen_update_dialog = true;
+        }
         if matches!(self.route, Route::Games | Route::Performance) {
             self.games_store.update(cx, |store, cx| {
                 store.load(cx).detach();
@@ -135,6 +156,13 @@ impl AppView {
 
 impl Render for AppView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.reopen_update_dialog {
+            self.reopen_update_dialog = false;
+            if let Some(offer) = self.pending_update_offer.clone() {
+                self.open_update_available_dialog(offer, window, cx);
+            }
+        }
+
         let active_view = match &self.route {
             Route::Games => self.games_view.clone().into_any_element(),
             Route::GameEdit(_) => match &self.game_edit_view {
@@ -148,6 +176,7 @@ impl Render for AppView {
             Route::Libraries => self.render_libraries(cx).into_any_element(),
             Route::Performance => self.performance_view.clone().into_any_element(),
             Route::Settings => self.render_settings_placeholder(cx).into_any_element(),
+            Route::ReleaseNotes => self.release_notes_view.clone().into_any_element(),
         };
 
         // Host dialogs in an absolute full-window layer so GPUI hit-testing and

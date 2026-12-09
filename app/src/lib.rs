@@ -21,6 +21,7 @@ pub mod optimization;
 pub mod params;
 pub mod performance;
 pub mod providers;
+pub mod release_notes;
 pub mod settings;
 pub mod steam;
 pub mod system;
