@@ -44,6 +44,17 @@ impl ReleaseNotesView {
         self.select_version(version, cx);
     }
 
+    /// Select the newest catalog entry (documented default when opening from Settings).
+    pub fn focus_newest(&mut self, cx: &mut Context<Self>) {
+        match self.catalog.releases.first().map(|r| r.version.clone()) {
+            Some(version) => self.select_version(version, cx),
+            None => {
+                self.selected = None;
+                cx.notify();
+            }
+        }
+    }
+
     pub fn load_async(cx: &mut Context<Self>) {
         let this = cx.weak_entity();
         cx.spawn(async move |_, cx| {
@@ -52,9 +63,12 @@ impl ReleaseNotesView {
                 .spawn(async move { load_catalog() })
                 .await;
             let _ = this.update(cx, |view, cx| {
-                if view.selected.is_none() {
-                    view.selected = catalog.releases.first().map(|r| r.version.clone());
-                }
+                let keep = view
+                    .selected
+                    .clone()
+                    .filter(|v| catalog.releases.iter().any(|r| &r.version == v));
+                view.selected =
+                    keep.or_else(|| catalog.releases.first().map(|r| r.version.clone()));
                 view.catalog = catalog;
                 if let Some(version) = view.selected.clone() {
                     view.scroll_content_to_version(&version);

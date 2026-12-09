@@ -35,8 +35,11 @@ impl AppView {
         let notes = self.release_notes_view.clone();
         notes.update(cx, |view, cx| {
             ReleaseNotesView::load_async(cx);
-            if let Some(version) = focus_version {
-                view.focus_version(version, cx);
+            match focus_version {
+                Some(version) => view.focus_version(version, cx),
+                // Settings / default open always lands on newest, even if the
+                // long-lived view still had an older sidebar selection.
+                None => view.focus_newest(cx),
             }
             cx.notify();
         });

@@ -133,12 +133,15 @@ impl AppView {
         .detach();
     }
 
-    fn open_update_available_dialog(
-        &self,
+    pub(super) fn open_update_available_dialog(
+        &mut self,
         offer: UpdateOffer,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // Retain the offer so "View release notes" can close the dialog without
+        // losing Update / Not now / Skip — leaving notes reopens this prompt.
+        self.pending_update_offer = Some(offer.clone());
         let can_apply = offer.channel.can_self_update();
         let current = offer.current.to_string();
         let latest = offer.latest.to_string();
@@ -233,16 +236,25 @@ impl AppView {
                     .on_ok(move |_, window, cx| {
                         view_ok
                             .update(cx, |this, cx| {
+                                this.pending_update_offer = None;
                                 this.handle_update_accepted(offer_ok.clone(), window, cx);
                             })
                             .is_ok()
                     })
-                    .on_cancel(move |_, _, cx| view_cancel.update(cx, |_, _| {}).is_ok())
+                    .on_cancel(move |_, _, cx| {
+                        view_cancel
+                            .update(cx, |this, cx| {
+                                this.pending_update_offer = None;
+                                cx.notify();
+                            })
+                            .is_ok()
+                    })
             });
         });
     }
 
     fn skip_update_version(&mut self, version: String, cx: &mut Context<Self>) {
+        self.pending_update_offer = None;
         self.settings.skipped_update_version = Some(version);
         self.persist_settings_now(cx);
         self.update_status = Some("This version will be skipped.".to_string());

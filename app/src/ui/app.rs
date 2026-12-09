@@ -7,6 +7,7 @@ use crate::ui::state::{GamesStore, SystemInfoStore};
 use gpui::{Context, Entity, MouseButton, Render, Subscription, Window, div, hsla, prelude::*};
 use gpui_component::{ActiveTheme, Root, theme::ThemeMode};
 use protonbuddy_lib::models::Game;
+use protonbuddy_lib::update::UpdateOffer;
 
 mod consent;
 mod navigation;
@@ -43,6 +44,10 @@ pub struct AppView {
     update_status: Option<String>,
     /// Ensures the post-consent startup check runs at most once per session.
     update_check_started: bool,
+    /// Kept while the update prompt is active (including while reading notes).
+    pending_update_offer: Option<UpdateOffer>,
+    /// Re-open the update dialog on the next render after leaving release notes.
+    reopen_update_dialog: bool,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -92,6 +97,8 @@ impl AppView {
             report_status: None,
             update_status: None,
             update_check_started: false,
+            pending_update_offer: None,
+            reopen_update_dialog: false,
             _subscriptions,
         };
         view.load_settings(window, cx);
@@ -128,10 +135,16 @@ impl AppView {
     }
 
     fn navigate(&mut self, route: Route, cx: &mut Context<Self>) {
+        let leaving_release_notes = matches!(self.route, Route::ReleaseNotes)
+            && !matches!(route, Route::ReleaseNotes);
         if !matches!(route, Route::GameEdit(_)) {
             self.game_edit_view = None;
         }
         self.route = route;
+        if leaving_release_notes && self.pending_update_offer.is_some() {
+            // Notes closed the update dialog; restore Update / Not now / Skip.
+            self.reopen_update_dialog = true;
+        }
         if matches!(self.route, Route::Games | Route::Performance) {
             self.games_store.update(cx, |store, cx| {
                 store.load(cx).detach();
@@ -143,6 +156,13 @@ impl AppView {
 
 impl Render for AppView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.reopen_update_dialog {
+            self.reopen_update_dialog = false;
+            if let Some(offer) = self.pending_update_offer.clone() {
+                self.open_update_available_dialog(offer, window, cx);
+            }
+        }
+
         let active_view = match &self.route {
             Route::Games => self.games_view.clone().into_any_element(),
             Route::GameEdit(_) => match &self.game_edit_view {
