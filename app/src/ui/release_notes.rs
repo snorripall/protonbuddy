@@ -130,12 +130,13 @@ impl Render for ReleaseNotesView {
             .clone()
             .unwrap_or_else(|| "Report a bug, request a feature, or share a thought.".into());
 
+        // Same fill as the notes pane — no darker sidebar well under RELEASE NOTES.
         let sidebar = div()
             .id("release-notes-sidebar")
             .w(px(SIDEBAR_WIDTH))
             .h_full()
             .flex_shrink_0()
-            .bg(theme.sidebar)
+            .bg(theme.background)
             .border_r_1()
             .border_color(theme.border)
             .relative()
@@ -154,7 +155,7 @@ impl Render for ReleaseNotesView {
                             .px_3()
                             .text_xs()
                             .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(theme.sidebar_foreground)
+                            .text_color(theme.muted_foreground)
                             .child(label)
                             .into_any_element(),
                         SidebarRow::Version { version, selected } => {
@@ -166,7 +167,7 @@ impl Render for ReleaseNotesView {
                                 .py_2()
                                 .cursor_pointer()
                                 .when(selected, |d| {
-                                    d.bg(theme.sidebar_accent)
+                                    d.bg(theme.list_active)
                                         .border_l_2()
                                         .border_color(theme.primary)
                                 })
