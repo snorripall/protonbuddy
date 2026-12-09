@@ -1,11 +1,9 @@
 use super::AppView;
-use gpui::{Context, Window, div, prelude::*, px, rgb};
+use crate::ui::components::{
+    dialog_body, style_dialog_w, DIALOG_WIDTH_COMFORTABLE, DIALOG_WIDTH_STANDARD,
+};
+use gpui::{Context, ParentElement, Window};
 use gpui_component::{WindowExt, dialog::DialogButtonProps};
-
-/// Opaque panel fill so dialog copy stays readable over the 85% black scrim.
-fn dialog_panel_bg() -> gpui::Hsla {
-    rgb(0x1a1b1f).into()
-}
 
 impl AppView {
     pub(super) fn prompt_telemetry_consent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -13,38 +11,29 @@ impl AppView {
             let view = cx.weak_entity();
             // The window root is installed only after this constructor returns.
             window.defer(cx, move |window, cx| {
-                window.open_dialog(cx, move |dialog, _, _cx| {
+                window.open_dialog(cx, move |dialog, _, cx| {
                     let view_ok = view.clone();
                     let view_cancel = view.clone();
-                    dialog
+                    style_dialog_w(dialog, DIALOG_WIDTH_STANDARD, cx)
                         .title("Help improve ProtonBuddy?")
-                        .bg(dialog_panel_bg())
-                        .w(px(480.))
-                        .child(
-                            div().text_sm().child(
-                                "Share anonymized, optional telemetry with ProtonBuddy to help recommend the best launch options for your hardware. If enabled, the following data is sent:",
-                            ),
-                        )
-                        .child(
-                            div().text_sm().child(
-                                "• A salted hardware fingerprint and hardware bucket\n\
-                                 • App version, game ID, and launch options you use\n\
-                                 • Hardware: CPU brand, GPU, RAM, distro, kernel, GPU driver\n\
-                                 • Optional average FPS",
-                            ),
-                        )
-                        .child(
-                            div().text_sm().child(
-                                "No personal information, file paths, or IP addresses are stored. Uploads use a silent install credential (no account). You can change this anytime in Settings.",
-                            ),
-                        )
+                        .child(dialog_body(
+                            "Share anonymized, optional telemetry with ProtonBuddy to help recommend the best launch options for your hardware. If enabled, the following data is sent:",
+                        ))
+                        .child(dialog_body(
+                            "• A salted hardware fingerprint and hardware bucket\n\
+                             • App version, game ID, and launch options you use\n\
+                             • Hardware: CPU brand, GPU, RAM, distro, kernel, GPU driver\n\
+                             • Optional average FPS",
+                        ))
+                        .child(dialog_body(
+                            "No personal information, file paths, or IP addresses are stored. Uploads use a silent install credential (no account). You can change this anytime in Settings.",
+                        ))
                         .button_props(
                             DialogButtonProps::default()
                                 .ok_text("Enable telemetry")
                                 .cancel_text("No thanks"),
                         )
                         .confirm()
-                        .keyboard(false)
                         .on_ok(move |_, window, cx| {
                             view_ok
                                 .update(cx, |this, cx| {
@@ -87,32 +76,24 @@ impl AppView {
         let view = cx.weak_entity();
         let needs_consent = self.settings.should_prompt_crash_consent();
         window.defer(cx, move |window, cx| {
-            window.open_dialog(cx, move |dialog, _, _cx| {
+            window.open_dialog(cx, move |dialog, _, cx| {
                 let view_ok = view.clone();
                 let view_cancel = view.clone();
                 let dump_id_ok = dump_id.clone();
                 let dump_id_cancel = dump_id.clone();
-                dialog
+                style_dialog_w(dialog, DIALOG_WIDTH_COMFORTABLE, cx)
                     .title("Send crash report?")
-                    .bg(dialog_panel_bg())
-                    .w(px(520.))
-                    .child(
-                        div().text_sm().child(
-                            "ProtonBuddy found a crash dump from a previous session. With your permission, a report can be sent including:",
-                        ),
-                    )
-                    .child(
-                        div().text_sm().child(
-                            "• App version and OS/GPU summary\n\
-                             • Redacted panic message and a short log excerpt\n\
-                             • No Steam account data, file paths, or passwords",
-                        ),
-                    )
-                    .child(
-                        div().text_sm().child(
-                            "Crash reporting is separate from launch-option telemetry. Uploads use a silent install credential (no account). You can change this in Settings.",
-                        ),
-                    )
+                    .child(dialog_body(
+                        "ProtonBuddy found a crash dump from a previous session. With your permission, a report can be sent including:",
+                    ))
+                    .child(dialog_body(
+                        "• App version and OS/GPU summary\n\
+                         • Redacted panic message and a short log excerpt\n\
+                         • No Steam account data, file paths, or passwords",
+                    ))
+                    .child(dialog_body(
+                        "Crash reporting is separate from launch-option telemetry. Uploads use a silent install credential (no account). You can change this in Settings.",
+                    ))
                     .button_props(
                         DialogButtonProps::default()
                             .ok_text(if needs_consent {
@@ -127,7 +108,6 @@ impl AppView {
                             }),
                     )
                     .confirm()
-                    .keyboard(false)
                     .on_ok(move |_, window, cx| {
                         view_ok
                             .update(cx, |this, cx| {

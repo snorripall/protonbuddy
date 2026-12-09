@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
+use crate::ui::components::page_header;
 use crate::ui::state::{GamesStore, LoadState};
 use gpui::{
     Context, Entity, FontWeight, ObjectFit, Render, SharedString, Subscription, Window, div, img,
@@ -560,25 +561,9 @@ impl Render for GamesView {
             .flex()
             .flex_col()
             .child(
-                div()
-                    .flex()
-                    .flex_row()
-                    .items_center()
+                page_header(cx)
                     .justify_between()
-                    .h(px(64.))
-                    .flex_shrink_0()
-                    .px_4()
-                    .border_b_1()
-                    .border_color(cx.theme().border)
-                    .child(
-                        div().flex().flex_col().gap_1().child(
-                            div()
-                                .font_family(cx.theme().mono_font_family.clone())
-                                .text_lg()
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .child("GAMES LIBRARY"),
-                        ),
-                    )
+                    .child("GAMES LIBRARY")
                     .when(scanning, |view| {
                         view.child(gpui_component::tag::Tag::new().child("Scanning automatically"))
                     }),

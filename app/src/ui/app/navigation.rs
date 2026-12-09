@@ -1,4 +1,5 @@
 use super::{AppView, Route};
+use crate::ui::components::{bordered_panel, page_header, page_header_title};
 use crate::ui::state::LibraryLoadState;
 use gpui::{Context, div, prelude::*, px, svg};
 use gpui_component::{
@@ -23,18 +24,9 @@ impl AppView {
             .font_family(cx.theme().mono_font_family.clone())
             .text_sm()
             .child(
-                // Match content chrome headers (GAMES LIBRARY / RELEASE NOTES): 64px row,
-                // text_lg + semibold. GPUI paints SVGs with text_color (asset fills ignored).
-                div()
-                    .h(px(64.))
-                    .flex()
-                    .items_center()
+                // GPUI paints SVGs with text_color (asset fills ignored).
+                page_header(cx)
                     .gap_2()
-                    .px_4()
-                    .border_b_1()
-                    .border_color(cx.theme().border)
-                    .text_lg()
-                    .font_weight(gpui::FontWeight::SEMIBOLD)
                     .child(
                         svg()
                             .path("icons/logo-heart.svg")
@@ -104,18 +96,13 @@ impl AppView {
             }
         };
 
-        div().flex_1().min_w_0().p_4().child(
+        div().flex_1().min_w_0().flex().flex_col().child(page_header_title("LIBRARIES", cx)).child(
             div()
+                .flex_1()
+                .p_4()
                 .flex()
                 .flex_col()
                 .gap_4()
-                .child(
-                    div()
-                        .h(px(48.))
-                        .font_family(cx.theme().mono_font_family.clone())
-                        .text_lg()
-                        .child("LIBRARIES"),
-                )
                 .child(description)
                 .children(match state {
                     LibraryLoadState::Loaded { root, libraries } => libraries
@@ -132,14 +119,7 @@ impl AppView {
                                 Availability::Denied => "Permission denied",
                                 Availability::Unavailable => "Unavailable",
                             };
-                            div()
-                                .p_4()
-                                .border_1()
-                                .border_color(cx.theme().border)
-                                .bg(cx.theme().group_box)
-                                .flex()
-                                .flex_col()
-                                .gap_1()
+                            bordered_panel(cx)
                                 .child(div().font_weight(gpui::FontWeight::SEMIBOLD).child(name))
                                 .child(div().text_sm().child(availability))
                                 .child(

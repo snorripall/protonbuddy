@@ -1,10 +1,11 @@
+use crate::ui::components::dialog_layer_host;
 use crate::ui::game_edit_view::{GameEditView, NavigateBack};
 use crate::ui::games_view::{GamesView, OpenGameEdit};
 use crate::ui::performance_view::PerformanceView;
 use crate::ui::release_notes::ReleaseNotesView;
 use crate::ui::settings::AppSettings;
 use crate::ui::state::{GamesStore, SystemInfoStore};
-use gpui::{Context, Entity, MouseButton, Render, Subscription, Window, div, hsla, prelude::*};
+use gpui::{Context, Entity, Render, Subscription, Window, div, prelude::*};
 use gpui_component::{ActiveTheme, Root, theme::ThemeMode};
 use protonbuddy_lib::models::Game;
 use protonbuddy_lib::update::UpdateOffer;
@@ -199,24 +200,6 @@ impl Render for AppView {
                     .child(self.render_nav(cx))
                     .child(active_view),
             )
-            .children(Root::render_dialog_layer(window, cx).map(|layer| {
-                // Absolute full-window host paints the 85% black scrim and
-                // occludes hit-testing so Launch/cards under a confirm cannot
-                // receive clicks. gpui-component's theme.overlay is near-clear
-                // by default and does not reliably fill this host, so the
-                // backdrop lives here.
-                div()
-                    .id("dialog-layer")
-                    .absolute()
-                    .top_0()
-                    .left_0()
-                    .size_full()
-                    .occlude()
-                    .bg(hsla(0., 0., 0., 0.85))
-                    .on_mouse_down(MouseButton::Left, |_, _, cx| {
-                        cx.stop_propagation();
-                    })
-                    .child(layer)
-            }))
+            .children(Root::render_dialog_layer(window, cx).map(dialog_layer_host))
     }
 }

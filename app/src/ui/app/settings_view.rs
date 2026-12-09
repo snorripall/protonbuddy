@@ -1,6 +1,7 @@
 use super::AppView;
+use crate::ui::components::page_header_title;
 use gpui::{
-    Context, FontWeight, InteractiveElement, IntoElement, MouseButton, Window, div, prelude::*, px,
+    Context, InteractiveElement, IntoElement, MouseButton, Window, div, prelude::*, px,
 };
 use gpui_component::{
     ActiveTheme, Disableable, Sizable,
@@ -10,7 +11,6 @@ use gpui_component::{
 impl AppView {
     pub(super) fn render_settings_placeholder(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let muted = cx.theme().muted_foreground;
-        let border = cx.theme().border;
         let primary = cx.theme().primary;
         let switch_track = cx.theme().switch;
         let switch_thumb = cx.theme().switch_thumb;
@@ -29,21 +29,7 @@ impl AppView {
             .h_full()
             .flex()
             .flex_col()
-            .child(
-                // Same 64px chrome row as nav brand / GAMES LIBRARY / RELEASE NOTES.
-                div()
-                    .h(px(64.))
-                    .px_4()
-                    .flex()
-                    .items_center()
-                    .flex_shrink_0()
-                    .border_b_1()
-                    .border_color(border)
-                    .font_family(cx.theme().mono_font_family.clone())
-                    .text_lg()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child("SETTINGS"),
-            )
+            .child(page_header_title("SETTINGS", cx))
             .child(
                 div()
                     .id("settings-scroll")

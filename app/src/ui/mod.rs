@@ -1,4 +1,5 @@
 pub mod app;
+pub mod components;
 mod dlss_panel;
 pub mod game_edit_view;
 pub mod games_view;

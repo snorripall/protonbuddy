@@ -1,7 +1,8 @@
 use super::AppView;
+use crate::ui::components::{dialog_body, style_dialog_w, DIALOG_WIDTH_COMFORTABLE};
 use crate::ui::settings::SaveState;
-use gpui::{Context, Window, div, prelude::*, px};
-use gpui_component::{WindowExt, theme::ThemeMode};
+use gpui::{Context, ParentElement, Window};
+use gpui_component::{WindowExt, dialog::DialogButtonProps, theme::ThemeMode};
 use protonbuddy_lib::settings;
 
 impl AppView {
@@ -121,29 +122,23 @@ impl AppView {
         cx: &mut Context<Self>,
     ) {
         let view = cx.weak_entity();
-        window.open_dialog(cx, move |dialog, _, _cx| {
+        window.open_dialog(cx, move |dialog, _, cx| {
             let view_ok = view.clone();
             let view_cancel = view.clone();
-            dialog
+            style_dialog_w(dialog, DIALOG_WIDTH_COMFORTABLE, cx)
                 .title("Report a problem")
-                .w(px(520.))
-                .child(
-                    div().text_sm().child(
-                        "Send a diagnostic report with app version, OS/GPU summary, a redacted log excerpt, and any pending crash dump. No Steam account data, passwords, or absolute home paths are uploaded.",
-                    ),
-                )
-                .child(
-                    div().text_sm().child(
-                        "Sending enables crash/bug report consent if it was unset. Uploads use a silent install credential—no account setup.",
-                    ),
-                )
+                .child(dialog_body(
+                    "Send a diagnostic report with app version, OS/GPU summary, a redacted log excerpt, and any pending crash dump. No Steam account data, passwords, or absolute home paths are uploaded.",
+                ))
+                .child(dialog_body(
+                    "Sending enables crash/bug report consent if it was unset. Uploads use a silent install credential—no account setup.",
+                ))
                 .button_props(
-                    gpui_component::dialog::DialogButtonProps::default()
+                    DialogButtonProps::default()
                         .ok_text("Send report")
                         .cancel_text("Cancel"),
                 )
                 .confirm()
-                .keyboard(false)
                 .on_ok(move |_, _, cx| {
                     view_ok
                         .update(cx, |this, cx| {
