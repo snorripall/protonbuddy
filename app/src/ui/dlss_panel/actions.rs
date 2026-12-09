@@ -1,5 +1,6 @@
 use super::DlssPanel;
-use gpui::{Context, Window, div, prelude::*};
+use crate::ui::components::{dialog_body, style_dialog_w, DIALOG_WIDTH_STANDARD};
+use gpui::{Context, ParentElement, Window};
 use gpui_component::{WindowExt, dialog::DialogButtonProps};
 
 impl DlssPanel {
@@ -61,18 +62,25 @@ impl DlssPanel {
     pub(super) fn confirm_restore(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let feature = self.feature;
         let this = cx.weak_entity();
-        window.open_dialog(cx, move |dialog, _, _| {
+        window.open_dialog(cx, move |dialog, _, cx| {
             let this = this.clone();
-            dialog.title("Restore original DLSS libraries?")
-                .child(div().text_sm().child(format!(
+            style_dialog_w(dialog, DIALOG_WIDTH_STANDARD, cx)
+                .title("Restore original DLSS libraries?")
+                .child(dialog_body(format!(
                     "Close the game first. Restore all managed {} copies to their original bytes and permissions.",
                     feature.label(),
                 )))
-                .confirm().button_props(DialogButtonProps::default().ok_text("Restore").cancel_text("Cancel"))
+                .button_props(
+                    DialogButtonProps::default()
+                        .ok_text("Restore")
+                        .cancel_text("Cancel"),
+                )
+                .confirm()
                 .on_ok(move |_, _, cx| {
                     this.update(cx, |panel, cx| {
                         panel.restore_feature(feature, cx);
-                    }).is_ok()
+                    })
+                    .is_ok()
                 })
         });
     }

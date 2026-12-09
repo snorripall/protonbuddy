@@ -1,5 +1,8 @@
 use super::AppView;
-use gpui::{Context, Window, div, prelude::*, px, rgb};
+use crate::ui::components::{
+    dialog_body, style_dialog_w, DIALOG_WIDTH_COMFORTABLE, DIALOG_WIDTH_STANDARD,
+};
+use gpui::{Context, Window, prelude::*};
 use gpui_component::{
     WindowExt,
     button::{Button, ButtonVariants},
@@ -11,11 +14,6 @@ use protonbuddy_lib::update::{
 };
 use std::path::PathBuf;
 use std::process::Command;
-
-/// Opaque panel fill so dialog copy stays readable over the 85% black scrim.
-fn dialog_panel_bg() -> gpui::Hsla {
-    rgb(0x1a1b1f).into()
-}
 
 fn channel_notify_hint(channel: &InstallChannel) -> &'static str {
     match channel {
@@ -151,7 +149,7 @@ impl AppView {
         let view = cx.weak_entity();
 
         window.defer(cx, move |window, cx| {
-            window.open_dialog(cx, move |dialog, _, _cx| {
+            window.open_dialog(cx, move |dialog, _, cx| {
                 let view_ok = view.clone();
                 let view_cancel = view.clone();
                 let view_skip = view.clone();
@@ -159,19 +157,15 @@ impl AppView {
                 let latest_skip = latest.clone();
                 let release_for_notes = release_url.clone();
 
-                dialog
+                style_dialog_w(dialog, DIALOG_WIDTH_COMFORTABLE, cx)
                     .title("Update available")
-                    .bg(dialog_panel_bg())
-                    .w(px(520.))
-                    .child(div().text_sm().child(format!(
+                    .child(dialog_body(format!(
                         "ProtonBuddy {latest} is available (you have {current})."
                     )))
-                    .child(
-                        div().text_sm().child(
-                            "Updates are published on GitHub Releases with SHA-256 checksums.",
-                        ),
-                    )
-                    .child(div().text_sm().child(hint))
+                    .child(dialog_body(
+                        "Updates are published on GitHub Releases with SHA-256 checksums.",
+                    ))
+                    .child(dialog_body(hint))
                     .child(
                         Button::new("update-release-notes")
                             .ghost()
@@ -232,7 +226,6 @@ impl AppView {
                     })
                     .overlay_closable(false)
                     .close_button(false)
-                    .keyboard(false)
                     .on_ok(move |_, window, cx| {
                         view_ok
                             .update(cx, |this, cx| {
@@ -340,26 +333,21 @@ impl AppView {
     ) {
         let view = cx.weak_entity();
         window.defer(cx, move |window, cx| {
-            window.open_dialog(cx, move |dialog, _, _cx| {
+            window.open_dialog(cx, move |dialog, _, cx| {
                 let view_ok = view.clone();
                 let view_cancel = view.clone();
                 let path_ok = appimage_path.clone();
-                dialog
+                style_dialog_w(dialog, DIALOG_WIDTH_STANDARD, cx)
                     .title("Restart to finish update?")
-                    .bg(dialog_panel_bg())
-                    .w(px(480.))
-                    .child(
-                        div().text_sm().child(
-                            "The new AppImage is ready. Restart ProtonBuddy now to launch it, or keep using this session and restart later.",
-                        ),
-                    )
+                    .child(dialog_body(
+                        "The new AppImage is ready. Restart ProtonBuddy now to launch it, or keep using this session and restart later.",
+                    ))
                     .button_props(
                         DialogButtonProps::default()
                             .ok_text("Restart now")
                             .cancel_text("Later"),
                     )
                     .confirm()
-                    .keyboard(false)
                     .on_ok(move |_, _, cx| {
                         view_ok
                             .update(cx, |this, cx| {
@@ -386,15 +374,12 @@ impl AppView {
         let body =
             format!("Could not apply the update ({message}). Your current version is unchanged.");
         window.defer(cx, move |window, cx| {
-            window.open_dialog(cx, move |dialog, _, _cx| {
-                dialog
+            window.open_dialog(cx, move |dialog, _, cx| {
+                style_dialog_w(dialog, DIALOG_WIDTH_STANDARD, cx)
                     .title("Update failed")
-                    .bg(dialog_panel_bg())
-                    .w(px(480.))
-                    .child(div().text_sm().child(body.clone()))
+                    .child(dialog_body(body.clone()))
                     .button_props(DialogButtonProps::default().ok_text("OK"))
                     .alert()
-                    .keyboard(false)
             });
         });
     }

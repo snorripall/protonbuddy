@@ -1,3 +1,6 @@
+use crate::ui::components::{
+    bordered_panel, dialog_body, page_header, style_dialog_w, DIALOG_WIDTH_WIDE,
+};
 use crate::ui::state::{PerformanceStore, SystemInfoSnapshot, SystemInfoStore};
 use gpui::{Context, Entity, FontWeight, Render, Subscription, Window, div, prelude::*, px};
 use gpui_component::{
@@ -320,11 +323,9 @@ fn conflict_option_block(
     cx: &gpui::App,
 ) -> impl IntoElement {
     let theme = cx.theme();
-    v_flex()
+    bordered_panel(cx)
         .gap_2()
         .p_3()
-        .border_1()
-        .border_color(theme.border)
         .child(div().font_weight(FontWeight::SEMIBOLD).child(title))
         .child(
             div()
@@ -853,10 +854,9 @@ impl GameEditView {
             let saved = saved_options.clone();
             let view_cancel = view.clone();
             let steam = steam_options.clone();
-            dialog
+            style_dialog_w(dialog, DIALOG_WIDTH_WIDE, cx)
                 .title("Launch Options Conflict Detected")
-                .w(px(560.))
-                .child(div().text_sm().child(
+                .child(dialog_body(
                     "The launch options in Steam have been modified outside of ProtonBuddy. \
                          Please choose which configuration to use:",
                 ))
@@ -878,7 +878,6 @@ impl GameEditView {
                         .cancel_text("Use Steam Config"),
                 )
                 .confirm()
-                .keyboard(false)
                 .on_ok(move |_, _, cx| {
                     view_ok
                         .update(cx, |v, cx| v.use_protonbuddy_config(saved.clone(), cx))
@@ -1167,16 +1166,10 @@ impl Render for GameEditView {
             .min_w_0()
             .h_full()
             .child(
-                h_flex()
-                    .flex_shrink_0()
-                    .h(px(64.))
-                    .px_4()
+                page_header(cx)
                     .justify_between()
-                    .items_center()
                     .gap_3()
                     .bg(theme.sidebar)
-                    .border_b_1()
-                    .border_color(border)
                     .child(
                         h_flex()
                             .flex_1()

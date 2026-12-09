@@ -1,4 +1,5 @@
 //! Full-window Release notes view (version sidebar + categorized changelog).
+use crate::ui::components::page_header_title;
 use gpui::{
     Context, FontWeight, MouseButton, Render, ScrollHandle, SharedString, Window, div, prelude::*,
     px, rgb,
@@ -260,21 +261,7 @@ impl Render for ReleaseNotesView {
             .h_full()
             .flex()
             .flex_col()
-            .child(
-                // Same 64px chrome row as the nav brand (PROTON BUDDY) and GAMES LIBRARY.
-                div()
-                    .h(px(64.))
-                    .px_4()
-                    .flex()
-                    .items_center()
-                    .flex_shrink_0()
-                    .border_b_1()
-                    .border_color(theme.border)
-                    .font_family(theme.mono_font_family.clone())
-                    .text_lg()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child("RELEASE NOTES"),
-            )
+            .child(page_header_title("RELEASE NOTES", cx))
             .child(
                 div()
                     .flex_1()
