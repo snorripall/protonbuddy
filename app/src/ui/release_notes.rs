@@ -261,8 +261,9 @@ impl Render for ReleaseNotesView {
             .flex()
             .flex_col()
             .child(
+                // Same 64px chrome row as the nav brand (PROTON BUDDY) and GAMES LIBRARY.
                 div()
-                    .h(px(48.))
+                    .h(px(64.))
                     .px_4()
                     .flex()
                     .items_center()
@@ -271,6 +272,7 @@ impl Render for ReleaseNotesView {
                     .border_color(theme.border)
                     .font_family(theme.mono_font_family.clone())
                     .text_lg()
+                    .font_weight(FontWeight::SEMIBOLD)
                     .child("RELEASE NOTES"),
             )
             .child(
