@@ -23,21 +23,25 @@ impl AppView {
             .font_family(cx.theme().mono_font_family.clone())
             .text_sm()
             .child(
+                // Match content chrome headers (GAMES LIBRARY / RELEASE NOTES): 64px row,
+                // text_lg + semibold. GPUI paints SVGs with text_color (asset fills ignored).
                 div()
                     .h(px(64.))
                     .flex()
                     .items_center()
                     .gap_2()
-                    .px_5()
+                    .px_4()
                     .border_b_1()
                     .border_color(cx.theme().border)
+                    .text_lg()
                     .font_weight(gpui::FontWeight::SEMIBOLD)
                     .child(
                         svg()
                             .path("icons/logo-heart.svg")
                             .w(px(26.))
                             .h(px(22.))
-                            .flex_shrink_0(),
+                            .flex_shrink_0()
+                            .text_color(cx.theme().primary),
                     )
                     .child("PROTON BUDDY"),
             )
